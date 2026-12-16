@@ -46,8 +46,18 @@ export function Book({ data }: { data: PlacedBook }) {
       data.title,
       Math.max(48, Math.round(data.t * PX_PER_M)),
       Math.max(256, Math.round(data.h * PX_PER_M)),
+      data.num ?? '',
+      data.sub ?? '',
     );
-    const spine = new THREE.MeshStandardMaterial({ map: spineTex, roughness: 0.55, metalness: 0.05 });
+    // A slight self-light keeps the spines as bright as the reference shelf.
+    const spine = new THREE.MeshStandardMaterial({
+      map: spineTex,
+      emissiveMap: spineTex,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 0.22,
+      roughness: 0.5,
+      metalness: 0.02,
+    });
     const coverTex = coverTexture(
       data.key,
       data.color,

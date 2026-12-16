@@ -1,4 +1,5 @@
 import { books, type BookId } from '../content';
+import { SPINE_DARK, SPINE_PALE } from '../textures';
 
 /**
  * Deterministic shelf layout. Units are scene metres.
@@ -27,7 +28,7 @@ export const LEVEL_BASE = [0.07, 1.485, 2.885] as const;
 export const LEVEL_MAX_H = [1.3, 1.3, 1.28] as const;
 
 export const BOOK_DEPTH = 0.84;
-export const FEATURE_THICKNESS = 0.2;
+export const FEATURE_THICKNESS = 0.15;
 export const FEATURE_HEIGHT = 1.16;
 
 export interface PlacedBook {
@@ -42,6 +43,10 @@ export interface PlacedBook {
   color: string;
   accent: string;
   title: string;
+  /** Number shown at the top of the spine, e.g. 01. */
+  num?: string;
+  /** Smaller line after the title on the spine. */
+  sub?: string;
 }
 
 /** Small seeded RNG so the shelf looks identical on every visit. */
@@ -53,15 +58,11 @@ function rng(seed: number) {
   };
 }
 
-const DECO_COLORS = ['#7a4a2e', '#3d2a20', '#c8b48a', '#5b3a29', '#e6d7b5', '#2f3b36', '#8a3b2a', '#a88250', '#1f2a2b', '#d6c08e', '#4b2e22', '#6e5a3e'];
+const DECO_COLORS = [...SPINE_PALE, ...SPINE_DARK];
 const DECO_TITLES = ['Field Notes', 'Atlas', 'Letters', 'Almanac', 'Ledger', 'Sonnets', 'Herbarium', 'Chronicle', 'Folio', 'Maps', 'Essays', 'Odes', 'Cartography', 'Botany'];
 
-/**
- * Feature books (the nine sections) sit on the middle shelf, which is at eye level.
- * Bay A: about → ai. Bay B: certifications → contact.
- */
-const FEATURE_ORDER_A: BookId[] = ['about', 'internship', 'projects', 'skills', 'ai'];
-const FEATURE_ORDER_B: BookId[] = ['certifications', 'education', 'achievements', 'contact'];
+/** The nine sections, in shelf order. They stand in one row under the lamp. */
+const FEATURE_ORDER: BookId[] = ['about', 'internship', 'projects', 'skills', 'ai', 'certifications', 'education', 'achievements', 'contact'];
 
 /**
  * Fill one bay of one level, left to right, from `queue` first (feature books),
@@ -111,31 +112,60 @@ function fillBay(level: number, bay: number, rand: () => number, queue: BookId[]
       color,
       accent: rand() > 0.5 ? '#e7cf9a' : '#c9b48a',
       title: rand() > 0.4 ? DECO_TITLES[Math.floor(rand() * DECO_TITLES.length)] : '',
+      num: String(1 + Math.floor(rand() * 12)).padStart(2, '0'),
     });
     x += t + 0.006;
   }
   return out;
 }
 
+/** Lay the nine feature books in one row, starting at `startX`. */
+function featureRow(startX: number): PlacedBook[] {
+  const base = LEVEL_BASE[1];
+  return FEATURE_ORDER.map((featureId, i) => {
+    const meta = books.find((b) => b.id === featureId)!;
+    const x = startX + i * (FEATURE_THICKNESS + 0.01);
+    return {
+      key: `${featureId}`,
+      id: featureId,
+      x: x + FEATURE_THICKNESS / 2,
+      y: base + FEATURE_HEIGHT / 2,
+      z: -0.01,
+      t: FEATURE_THICKNESS,
+      h: FEATURE_HEIGHT,
+      d: BOOK_DEPTH,
+      color: SPINE_PALE[i % SPINE_PALE.length],
+      accent: meta.accent,
+      title: meta.title,
+      num: String(i + 1).padStart(2, '0'),
+      sub: meta.blurb.split(' ').slice(0, 2).join(' '),
+    };
+  });
+}
+
 /**
- * Each bay is filled exactly once. Limits leave room for the lamp, clock,
- * plant, vase and cardboard box placed in Room.tsx.
+ * Each bay is filled exactly once. The feature row is centred under the lamp
+ * (x = 0) on the middle shelf. Limits leave room for the box, the framed print
+ * and the flat book stack.
  */
 export function buildLayout(): PlacedBook[] {
   const rand = rng(1861);
+  const rowW = FEATURE_ORDER.length * (FEATURE_THICKNESS + 0.01);
+  const rowStart = -rowW / 2;
   return [
     // Bottom shelf
     ...fillBay(0, 0, rand, []),
     ...fillBay(0, 1, rand, []),
     ...fillBay(0, 2, rand, [], 2.2),
-    // Eye-level shelf: the nine feature books, then decorative books
-    ...fillBay(1, 0, rand, [...FEATURE_ORDER_A]),
-    ...fillBay(1, 1, rand, [...FEATURE_ORDER_B]),
+    // Middle shelf: decorative books, then the feature row, then decorative books
+    ...fillBay(1, 0, rand, []),
+    ...fillBay(1, 1, rand, [], rowStart - 0.02),
+    ...featureRow(rowStart),
     ...fillBay(1, 2, rand, [], 1.1), // room for the flat book stack and framed print
     // Top shelf
     ...fillBay(2, 0, rand, []),
     ...fillBay(2, 1, rand, []), // the reed vase now stands on top of the cabinet
-    ...fillBay(2, 2, rand, [], 1.3), // room for the standing clock and plant
+    ...fillBay(2, 2, rand, [], 1.3), // room for the plant
   ];
 }
 

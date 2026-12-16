@@ -176,42 +176,98 @@ export function daySkyTexture() {
  * Book spine: cloth/leather colour with bands, gilt rules and a vertical title.
  * `title` may be empty for decorative books.
  */
-export function spineTexture(key: string, color: string, accent: string, title: string, width: number, height: number) {
+/** Pale spine colours, after the reference shelf. */
+export const SPINE_PALE = ['#f3d08a', '#f2c3a0', '#ece5d2', '#f5dfa6', '#d9d2c0', '#e9b98f'];
+/** Muted dark spines for variety among the pale ones. */
+export const SPINE_DARK = ['#4a5060', '#3a3d48', '#334a45'];
+
+function luminance(hex: string) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/**
+ * A book spine in the reference style: a number at the top above a thin rule,
+ * a bold vertical title, and a smaller subtitle after it.
+ */
+export function spineTexture(
+  key: string,
+  color: string,
+  _accent: string,
+  title: string,
+  width: number,
+  height: number,
+  num = '',
+  sub = '',
+) {
   return canvasTexture(`spine-${key}`, width, height, (ctx) => {
+    const light = luminance(color) > 0.5;
+    const ink = light ? '#2b2118' : '#f4ead6';
+    const soft = light ? '#6e5a3e' : '#cbb99a';
+    const gold = light ? '#b07a2a' : '#e3bb6e';
+
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, width, height);
     // Fine cloth grain
     const r = rng(hash(key));
-    for (let i = 0; i < 260; i++) {
-      ctx.fillStyle = `rgba(${r() > 0.5 ? '0,0,0' : '255,235,200'},${0.03 + r() * 0.05})`;
+    for (let i = 0; i < 220; i++) {
+      ctx.fillStyle = `rgba(${r() > 0.5 ? '0,0,0' : '255,235,200'},${0.02 + r() * 0.04})`;
       ctx.fillRect(r() * width, r() * height, 1, 1 + r() * 3);
     }
-    // Gilt bands near both ends
-    ctx.strokeStyle = accent;
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = Math.max(2, width * 0.08);
-    const bandY = [height * 0.06, height * 0.94];
-    for (const y of bandY) {
+    // Soft shading along both edges of the spine
+    const edge = ctx.createLinearGradient(0, 0, width, 0);
+    edge.addColorStop(0, 'rgba(0,0,0,0.12)');
+    edge.addColorStop(0.1, 'rgba(0,0,0,0)');
+    edge.addColorStop(0.9, 'rgba(0,0,0,0)');
+    edge.addColorStop(1, 'rgba(0,0,0,0.14)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, width, height);
+
+    const font = 'Inter, system-ui, sans-serif';
+    if (num) {
+      ctx.fillStyle = gold;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = `600 ${Math.round(width * 0.34)}px ${font}`;
+      ctx.fillText(num, width / 2, height * 0.035);
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = Math.max(1, width * 0.025);
       ctx.beginPath();
-      ctx.moveTo(width * 0.08, y);
-      ctx.lineTo(width * 0.92, y);
+      ctx.moveTo(width * 0.18, height * 0.095);
+      ctx.lineTo(width * 0.82, height * 0.095);
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-    if (title) {
-      ctx.save();
-      ctx.translate(width / 2, height / 2);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = accent;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const size = Math.floor(width * 0.42);
-      ctx.font = `600 ${size}px Cormorant Garamond, Georgia, serif`;
-      ctx.shadowColor = 'rgba(0,0,0,0.5)';
-      ctx.shadowBlur = 2;
-      ctx.fillText(title.toUpperCase(), 0, 0, height * 0.82);
-      ctx.restore();
+
+    // Vertical title, reading top to bottom, then the subtitle after it
+    const start = height * 0.12;
+    ctx.save();
+    ctx.translate(width / 2, start);
+    ctx.rotate(Math.PI / 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = ink;
+    const size = Math.round(width * 0.5);
+    ctx.font = `600 ${size}px ${font}`;
+    const maxLen = height * 0.6;
+    ctx.fillText(title, 0, 0, maxLen);
+    const titleLen = Math.min(ctx.measureText(title).width, maxLen);
+    if (sub) {
+      ctx.fillStyle = soft;
+      ctx.font = `400 ${Math.round(width * 0.2)}px ${font}`;
+      ctx.fillText(sub, titleLen + size * 0.8, size * 0.1, height * 0.3);
     }
+    ctx.restore();
+
+    // Thin band near the foot of the spine
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = Math.max(1, width * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.2, height * 0.94);
+    ctx.lineTo(width * 0.8, height * 0.94);
+    ctx.stroke();
   });
 }
 
