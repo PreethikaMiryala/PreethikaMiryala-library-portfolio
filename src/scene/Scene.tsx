@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { EffectComposer, DepthOfField, Bloom, Vignette } from '@react-three/postprocessing';
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Room, Shelf, Desk, Lamp, Dust } from './Library';
@@ -12,6 +12,7 @@ const PLACED_POS = featurePositions(buildLayout());
 const NIGHT_AMBIENT = new THREE.Color('#3a2a20');
 const DAY_AMBIENT = new THREE.Color('#e9dcc2');
 const NIGHT_MOON = new THREE.Color('#9fb4ff');
+const MOON_FILL = new THREE.Color('#7d8fb0');
 const DAY_SUN = new THREE.Color('#fff1d6');
 
 /* ───────────────────────── Camera ───────────────────────── */
@@ -88,13 +89,19 @@ function Lights() {
     return o;
   }, []);
 
+  const litT = useRef(1);
+
   useFrame((_, dt) => {
-    const target = useLibrary.getState().night ? 0 : 1;
-    dayT.current += (target - dayT.current) * (1 - Math.exp(-2.2 * Math.min(dt, 0.05)));
+    const st = useLibrary.getState();
+    const k = 1 - Math.exp(-2.2 * Math.min(dt, 0.05));
+    dayT.current += ((st.night ? 0 : 1) - dayT.current) * k;
+    litT.current += ((st.lampOn ? 1 : 0) - litT.current) * k;
     const t = dayT.current;
     if (amb.current) {
-      amb.current.intensity = THREE.MathUtils.lerp(0.42, 0.55, t);
-      amb.current.color.lerpColors(NIGHT_AMBIENT, DAY_AMBIENT, t);
+      // With the lamp off, the room is lit by a soft moonlight fill instead.
+      const off = 1 - litT.current;
+      amb.current.intensity = THREE.MathUtils.lerp(0.42, 0.6, t) + off * 0.6;
+      amb.current.color.lerpColors(NIGHT_AMBIENT, DAY_AMBIENT, t).lerp(MOON_FILL, off * 0.85 * (1 - t));
     }
     if (win.current) {
       win.current.intensity = THREE.MathUtils.lerp(0.18, 0.6, t);
@@ -120,7 +127,7 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
   return (
     <Canvas
       shadows
-      dpr={lite ? [1, 1] : [1, 1.75]}
+      dpr={lite ? [1, 1] : [1, 2]}
       camera={{ fov: 40, position: [0.6, 2.4, 9], near: 0.1, far: 60 }}
       gl={{ antialias: !lite, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       style={{ position: 'fixed', inset: 0 }}
@@ -136,9 +143,8 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       <CameraRig reduced={reduced} />
       {!lite && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
-          <DepthOfField focusDistance={0.15} focalLength={0.05} bokehScale={2.2} height={480} />
-          <Bloom intensity={0.25} luminanceThreshold={0.82} luminanceSmoothing={0.25} mipmapBlur />
-          <Vignette eskil={false} offset={0.22} darkness={0.75} />
+          <Bloom intensity={0.2} luminanceThreshold={0.85} luminanceSmoothing={0.25} mipmapBlur />
+          <Vignette eskil={false} offset={0.3} darkness={0.45} />
         </EffectComposer>
       )}
     </Canvas>

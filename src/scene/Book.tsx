@@ -88,8 +88,8 @@ export function Book({ data }: { data: PlacedBook }) {
     st.hoverT += ((hovering ? 1 : 0) - st.hoverT) * (1 - Math.exp(-10 * d));
 
     const tx = data.x + st.dragX;
-    const ty = data.y + st.pick * 0.32 + st.dragY;
-    const tz = data.z + st.hoverT * 0.22 + st.pick * 1.15 + st.dragZ;
+    const ty = data.y + st.pick * 0.32 + st.hoverT * 0.03 + st.dragY;
+    const tz = data.z + st.hoverT * 0.42 + st.pick * 1.15 + st.dragZ;
 
     if (reducedMotion) {
       st.pos.set(tx, ty, tz);
@@ -207,7 +207,8 @@ export function Book({ data }: { data: PlacedBook }) {
         onPointerDown={onPointerDown}
       />
       {showTip && (
-        <Html position={[0, data.h / 2 + 0.16, 0.25]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        // Description card sits just below the pulled-out book, as in the reference.
+        <Html position={[0, -data.h / 2 - 0.42, data.d / 2 + 0.2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="book-tip">
             <span className="book-tip__title">{meta.title}</span>
             <span className="book-tip__blurb">{meta.blurb}</span>

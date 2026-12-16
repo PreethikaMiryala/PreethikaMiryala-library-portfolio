@@ -134,7 +134,7 @@ export function buildLayout(): PlacedBook[] {
     ...fillBay(1, 2, rand, [], 1.1), // room for the flat book stack and framed print
     // Top shelf
     ...fillBay(2, 0, rand, []),
-    ...fillBay(2, 1, rand, [], -0.3), // room for the reed vase
+    ...fillBay(2, 1, rand, []), // the reed vase now stands on top of the cabinet
     ...fillBay(2, 2, rand, [], 1.3), // room for the standing clock and plant
   ];
 }

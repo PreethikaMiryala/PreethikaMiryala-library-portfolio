@@ -11,6 +11,8 @@ interface LibraryState {
   /** Book the cursor is currently over, used for the custom cursor. */
   dragging: BookId | null;
   night: boolean;
+  /** The pendant lamp, switched on and off by its pull-cord. */
+  lampOn: boolean;
   muted: boolean;
   /** WebGL is usable and the device is not flagged as low-power. */
   immersive: boolean;
@@ -22,6 +24,7 @@ interface LibraryState {
   setHovered: (id: BookId | null) => void;
   setDragging: (id: BookId | null) => void;
   toggleNight: () => void;
+  toggleLamp: () => void;
   toggleMuted: () => void;
   setImmersive: (v: boolean) => void;
   setReducedMotion: (v: boolean) => void;
@@ -34,6 +37,7 @@ export const useLibrary = create<LibraryState>((set) => ({
   hovered: null,
   dragging: null,
   night: true,
+  lampOn: true,
   muted: true,
   immersive: true,
   reducedMotion: false,
@@ -44,6 +48,7 @@ export const useLibrary = create<LibraryState>((set) => ({
   setHovered: (hovered) => set({ hovered }),
   setDragging: (dragging) => set({ dragging }),
   toggleNight: () => set((s) => ({ night: !s.night })),
+  toggleLamp: () => set((s) => ({ lampOn: !s.lampOn })),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
   setImmersive: (immersive) => set({ immersive }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),

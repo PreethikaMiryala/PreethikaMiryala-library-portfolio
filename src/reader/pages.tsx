@@ -570,6 +570,13 @@ function ContactForm() {
 function ContactPage() {
   return (
     <div className="contact">
+      <div className="medallion">
+        <span className="medallion__hello">Hello.</span>
+        <span className="medallion__line">{profile.tagline}</span>
+        <a className="medallion__mail" href={`mailto:${profile.email}`}>
+          {profile.email}
+        </a>
+      </div>
       <Eyebrow>Contact</Eyebrow>
       <Title>Let’s talk</Title>
       <p className="closing">“{contact.closing}”</p>

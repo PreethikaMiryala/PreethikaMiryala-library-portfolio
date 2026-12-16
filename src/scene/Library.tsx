@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import gsap from 'gsap';
 import { Book } from './Book';
 import { buildLayout, SHELF, BAYS, LEVEL_BASE } from './layout';
 import { useLibrary } from '../store';
@@ -15,6 +16,9 @@ import {
 } from '../textures';
 
 const PLACED = buildLayout();
+
+/** Height of the top of the crown moulding, where the clock and vase stand. */
+const CROWN_Y = SHELF.boardY[3] + 0.2;
 
 /* Shared palette and materials ─────────────────────────────────────── */
 
@@ -297,8 +301,8 @@ function Objects() {
         });
       })()}
 
-      {/* Standing clock on the top shelf, right bay */}
-      <Clock position={[1.7, baseL2 + 0.4, -0.1]} brass={brass} cream={cream} />
+      {/* Clock on top of the cabinet, as in the reference. Hover to zoom in. */}
+      <Clock position={[1.7, CROWN_Y + 0.4, -0.1]} brass={brass} cream={cream} />
 
       {/* Plant on the top shelf, right bay */}
       <group position={[2.6, baseL2, 0]}>
@@ -318,8 +322,8 @@ function Objects() {
         ))}
       </group>
 
-      {/* Vase with reeds on the top shelf, middle bay */}
-      <group position={[0.2, baseL2, 0]}>
+      {/* Vase with reeds on top of the cabinet, left of the clock */}
+      <group position={[-1.7, CROWN_Y, -0.1]} scale={0.7}>
         <mesh position={[0, 0.28, 0]} castShadow material={ceramic}>
           <sphereGeometry args={[0.2, 32, 24]} />
         </mesh>
@@ -346,6 +350,7 @@ function Objects() {
 function Clock({ position, brass, cream }: { position: [number, number, number]; brass: THREE.Material; cream: THREE.Material }) {
   const hourHand = useRef<THREE.Mesh>(null!);
   const minuteHand = useRef<THREE.Mesh>(null!);
+  const zoom = useRef<THREE.Group>(null!);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1f17', roughness: 0.6 }), []);
   useFrame(() => {
     const now = new Date();
@@ -354,8 +359,20 @@ function Clock({ position, brass, cream }: { position: [number, number, number];
     if (minuteHand.current) minuteHand.current.rotation.z = -((m / 60) * Math.PI * 2);
     if (hourHand.current) hourHand.current.rotation.z = -((h / 12) * Math.PI * 2);
   });
+
+  /** Hover eases the clock toward the viewer and enlarges it. */
+  const setZoom = (on: boolean) => {
+    const reduced = useLibrary.getState().reducedMotion;
+    const dur = reduced ? 0 : 0.6;
+    const s = on ? 1.6 : 1;
+    gsap.to(zoom.current.scale, { x: s, y: s, z: s, duration: dur, ease: 'power3.out' });
+    gsap.to(zoom.current.position, { z: on ? 0.7 : 0, duration: dur, ease: 'power3.out' });
+    document.body.style.cursor = on ? 'zoom-in' : '';
+  };
+
   return (
     <group position={position}>
+      <group ref={zoom} onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
       {/* Base */}
       <mesh position={[0, -0.36, 0]} castShadow material={dark}>
         <boxGeometry args={[0.36, 0.1, 0.24]} />
@@ -378,6 +395,7 @@ function Clock({ position, brass, cream }: { position: [number, number, number];
           <boxGeometry args={[0.012, 0.2, 0.01]} />
           <meshStandardMaterial color="#2b1f17" />
         </mesh>
+      </group>
       </group>
     </group>
   );
@@ -466,22 +484,44 @@ export function Desk() {
 
 /* ─────────────────────────────── Lamp ─────────────────────────────── */
 
+const LAMP_INNER = new THREE.Color('#ffcf8a');
+const LAMP_BULB = new THREE.Color('#fff1cf');
+
 export function Lamp() {
   const shadeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.5, side: THREE.DoubleSide }), []);
   const innerMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf8a', side: THREE.BackSide, toneMapped: false }), []);
+  const bulbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff1cf', toneMapped: false }), []);
+  const cordMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8dfcc', roughness: 0.8 }), []);
+  const tassel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe3c8', roughness: 0.9 }), []);
   const halo = useMemo(() => glowTexture(), []);
   const haloRef = useRef<THREE.Sprite>(null!);
   const spot = useRef<THREE.SpotLight>(null!);
   const point = useRef<THREE.PointLight>(null!);
+  const cord = useRef<THREE.Group>(null!);
   const target = useMemo(() => new THREE.Object3D(), []);
+  const lit = useRef(1);
 
-  useFrame(() => {
-    const dayT = useLibrary.getState().night ? 0 : 1;
+  useFrame((_, dt) => {
+    const st = useLibrary.getState();
+    const dayT = st.night ? 0 : 1;
     const dim = 1 - dayT * 0.75;
-    if (spot.current) spot.current.intensity = 120 * dim;
-    if (point.current) point.current.intensity = 6 * dim;
-    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.22 * dim;
+    lit.current += ((st.lampOn ? 1 : 0) - lit.current) * (1 - Math.exp(-14 * Math.min(dt, 0.05)));
+    const L = lit.current * dim;
+    if (spot.current) spot.current.intensity = 120 * L;
+    if (point.current) point.current.intensity = 6 * L;
+    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.22 * L;
+    innerMat.color.copy(LAMP_INNER).multiplyScalar(0.12 + 0.88 * lit.current);
+    bulbMat.color.copy(LAMP_BULB).multiplyScalar(0.12 + 0.88 * lit.current);
   });
+
+  /** Pull the cord: the lamp switches and the cord swings back into place. */
+  const pull = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    useLibrary.getState().toggleLamp();
+    if (cord.current && !useLibrary.getState().reducedMotion) {
+      gsap.fromTo(cord.current.rotation, { z: 0.28 }, { z: 0, duration: 1.4, ease: 'elastic.out(1, 0.25)' });
+    }
+  };
 
   return (
     <group>
@@ -501,14 +541,38 @@ export function Lamp() {
         <mesh position={[0, 0.31, 0]} material={shadeMat}>
           <cylinderGeometry args={[0.27, 0.27, 0.02, 32]} />
         </mesh>
-        <mesh position={[0, -0.2, 0]}>
+        <mesh position={[0, -0.2, 0]} material={bulbMat}>
           <sphereGeometry args={[0.08, 24, 18]} />
-          <meshBasicMaterial color="#fff1cf" toneMapped={false} />
         </mesh>
         <sprite ref={haloRef} scale={[2.4, 2.4, 1]} position={[0, -0.2, 0]}>
           <spriteMaterial map={halo} color="#ffb866" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
         <pointLight ref={point} position={[0, -0.25, 0]} color="#ffbe72" intensity={6} distance={9} decay={2} />
+
+        {/* Pull-cord and tassel, hanging from the shade rim. Click the tassel to switch the lamp. */}
+        <group ref={cord} position={[0, -0.31, 0]}>
+          <mesh position={[0, -0.12, 0]} material={cordMat}>
+            <cylinderGeometry args={[0.005, 0.005, 0.24, 6]} />
+          </mesh>
+          <group
+            position={[0, -0.28, 0]}
+            onPointerDown={pull}
+            onPointerOver={() => (document.body.style.cursor = 'pointer')}
+            onPointerOut={() => (document.body.style.cursor = '')}
+          >
+            <mesh material={tassel} castShadow>
+              <sphereGeometry args={[0.028, 16, 12]} />
+            </mesh>
+            <mesh position={[0, -0.055, 0]} material={tassel}>
+              <cylinderGeometry args={[0.02, 0.012, 0.07, 12]} />
+            </mesh>
+            {/* A wider invisible target so the tassel is easy to hit */}
+            <mesh position={[0, -0.03, 0]}>
+              <sphereGeometry args={[0.07, 12, 8]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+          </group>
+        </group>
       </group>
       <primitive object={target} position={[0, 2.1, 0]} />
       <spotLight
