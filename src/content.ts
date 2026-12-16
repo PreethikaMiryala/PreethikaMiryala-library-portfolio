@@ -19,7 +19,6 @@ export const profile = {
   location: 'Hyderabad, India',
   email: 'miryalapreethika@gmail.com',
   phone: '+91 9392371176',
-  website: 'https://niliya-shree.netlify.app/',
   github: 'https://github.com/PreethikaMiryala',
   linkedin: 'https://www.linkedin.com/in/preethika-miryala-7bb6142a3/',
   medium: 'https://medium.com/@miryalapreethika',
@@ -73,7 +72,6 @@ export const about = {
     { label: 'GitHub', href: profile.github },
     { label: 'LinkedIn', href: profile.linkedin },
     { label: 'Medium', href: profile.medium },
-    { label: 'Portfolio website', href: profile.website },
   ],
 };
 

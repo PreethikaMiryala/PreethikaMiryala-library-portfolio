@@ -598,10 +598,6 @@ function ContactPage() {
           <BookOpen size={18} strokeWidth={1.5} />
           <ExternalLink href={profile.medium}>Medium</ExternalLink>
         </li>
-        <li>
-          <Globe size={18} strokeWidth={1.5} />
-          <ExternalLink href={profile.website}>Portfolio website</ExternalLink>
-        </li>
       </ul>
       <ContactForm />
     </div>
