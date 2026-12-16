@@ -1,0 +1,162 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { books, type BookId } from './content';
+import { useLibrary } from './store';
+import { playThud, setSoundMuted } from './sound';
+import { Reader } from './reader/Reader';
+import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
+
+// The 3D scene (Three.js, R3F, post-processing) is split out and loaded on demand.
+const LibraryScene = lazy(() => import('./scene/Scene'));
+
+const ORDER: BookId[] = books.map((b) => b.id);
+
+function detectWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+export default function App() {
+  const active = useLibrary((s) => s.active);
+  const mode = useLibrary((s) => s.mode);
+  const hovered = useLibrary((s) => s.hovered);
+  const muted = useLibrary((s) => s.muted);
+  const reduced = useLibrary((s) => s.reducedMotion);
+  const introDone = useLibrary((s) => s.introDone);
+  const immersive = useLibrary((s) => s.immersive);
+  const setIntroDone = useLibrary((s) => s.setIntroDone);
+
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [indexOpen, setIndexOpen] = useState(false);
+  const [touch, setTouch] = useState(false);
+
+  // Lower-cost rendering for small or weak devices.
+  const lite = typeof window !== 'undefined' && (window.innerWidth < 900 || (navigator.hardwareConcurrency ?? 8) <= 4);
+
+  /* Environment checks */
+  useEffect(() => {
+    const ok = detectWebGL();
+    setWebgl(ok);
+    useLibrary.getState().setImmersive(ok);
+
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const applyMotion = () => useLibrary.getState().setReducedMotion(mq.matches);
+    applyMotion();
+    mq.addEventListener('change', applyMotion);
+
+    setTouch(window.matchMedia('(pointer: coarse)').matches);
+
+    // Wait briefly for the display fonts so canvas-drawn spine titles use them.
+    const fontWait = Promise.race([
+      document.fonts?.load('600 40px "Cormorant Garamond"') ?? Promise.resolve(),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+    fontWait.finally(() => setFontsReady(true));
+
+    return () => mq.removeEventListener('change', applyMotion);
+  }, []);
+
+  useEffect(() => setSoundMuted(muted), [muted]);
+
+  /* Opening: book is picked, camera moves in, then the reader appears. */
+  useEffect(() => {
+    if (mode !== 'focus' || !active) return;
+    const immediate = !immersive || reduced;
+    const t = setTimeout(() => useLibrary.getState().setMode('reading'), immediate ? 60 : 1250);
+    return () => clearTimeout(t);
+  }, [mode, active, immersive, reduced]);
+
+  const openBook = useCallback((id: BookId) => {
+    setIndexOpen(false);
+    useLibrary.getState().open(id);
+    playThud();
+  }, []);
+
+  /* Opening the index clears any keyboard or hover focus on the shelf. */
+  const toggleIndex = useCallback((open: boolean) => {
+    if (open) useLibrary.getState().setHovered(null);
+    setIndexOpen(open);
+  }, []);
+
+  const closeBook = useCallback(() => {
+    useLibrary.getState().close();
+    playThud();
+  }, []);
+
+  /* Keyboard: arrows move along the shelf, Enter opens the chosen book. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useLibrary.getState();
+      if (s.mode !== 'library' || indexOpen) return;
+      const target = e.target as HTMLElement;
+      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
+      const cur = s.hovered ? ORDER.indexOf(s.hovered) : -1;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        const next = cur < 0 ? 0 : (cur + step + ORDER.length) % ORDER.length;
+        s.setHovered(ORDER[next]);
+      } else if ((e.key === 'Enter' || e.key === ' ') && s.hovered) {
+        e.preventDefault();
+        openBook(s.hovered);
+      } else if (e.key === 'Escape' && s.hovered) {
+        s.setHovered(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [indexOpen, openBook]);
+
+  const showScene = webgl === true && fontsReady;
+  const libraryVisible = mode === 'library' || mode === 'focus';
+  const fallback = webgl === false;
+
+  return (
+    <div className={`app ${fallback ? 'app--fallback' : ''}`} data-mode={mode}>
+      {showScene && (
+        <Suspense fallback={null}>
+          <LibraryScene lite={lite} />
+        </Suspense>
+      )}
+
+      {/* Tall, warm vignette behind the DOM layer so text stays readable */}
+      <div className="backdrop" aria-hidden />
+
+      <AnimatePresence>{!introDone && fontsReady && webgl !== null && <Intro key="intro" reduced={reduced} onDone={setIntroDone} />}</AnimatePresence>
+
+      {!fallback && <Masthead visible={introDone && libraryVisible} />}
+
+      {!fallback && <Hud visible={introDone && libraryVisible} onOpenIndex={() => toggleIndex(true)} />}
+
+      {!fallback && <Footer visible={introDone && mode === 'library' && !indexOpen} touch={touch} />}
+
+      {!fallback && <Cursor />}
+
+      <AnimatePresence>
+        {(fallback || indexOpen) && (
+          <IndexPanel key="index" fallback={fallback} onPick={openBook} onClose={fallback ? undefined : () => toggleIndex(false)} />
+        )}
+      </AnimatePresence>
+
+      {fallback && (
+        <div className="fallback-note">
+          <p>This browser cannot show the 3D library, so the same books are listed here. Everything inside each book is identical.</p>
+        </div>
+      )}
+
+      {/* Hover label for keyboard focus, shown as a small line for screen-reader and sighted users */}
+      <p className="sr-only" aria-live="polite">
+        {hovered ? `Focused on ${books.find((b) => b.id === hovered)?.title}. Press Enter to open.` : ''}
+      </p>
+
+      <AnimatePresence>
+        {active && mode === 'reading' && <Reader key={active} id={active} onClose={closeBook} reduced={reduced} />}
+      </AnimatePresence>
+    </div>
+  );
+}
