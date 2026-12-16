@@ -13,10 +13,11 @@ npm run build      # type-check and build to dist/
 npm run preview    # serve the production build
 ```
 
-## Deploy (Netlify)
+## Deploy (Vercel)
 
+- Framework preset: Vite
 - Build command: `npm run build`
-- Publish directory: `dist`
+- Output directory: `dist`
 
 ## Edit your content
 
