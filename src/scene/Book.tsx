@@ -21,8 +21,8 @@ export function Book({ data }: { data: PlacedBook }) {
   const { camera, gl, raycaster } = useThree();
   const meta = data.id ? books.find((b) => b.id === data.id) : undefined;
 
-  const isActive = useLibrary((s) => !!data.id && s.active === data.id);
-  const isHovered = useLibrary((s) => !!data.id && s.hovered === data.id);
+  const isActive = useLibrary((s) => !!data.id && s.activeKey === data.key);
+  const isHovered = useLibrary((s) => !!data.id && s.hovered === data.key);
   const mode = useLibrary((s) => s.mode);
 
   const s = useRef({
@@ -62,7 +62,7 @@ export function Book({ data }: { data: PlacedBook }) {
       data.key,
       data.color,
       data.accent,
-      data.id ? meta?.title ?? data.title : data.title,
+      data.title,
       data.id ? meta?.blurb.split(' ').slice(0, 3).join(' ') ?? '' : '',
     );
     const cover = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.5, metalness: 0.05 });
@@ -93,7 +93,7 @@ export function Book({ data }: { data: PlacedBook }) {
     const st = s.current;
     const d = Math.min(dt, 1 / 30);
     const { reducedMotion, hovered: h, mode: m, dragging } = useLibrary.getState();
-    const hovering = !!data.id && h === data.id && m === 'library' && dragging === null;
+    const hovering = !!data.id && h === data.key && m === 'library' && dragging === null;
 
     st.hoverT += ((hovering ? 1 : 0) - st.hoverT) * (1 - Math.exp(-10 * d));
 
@@ -140,15 +140,15 @@ export function Book({ data }: { data: PlacedBook }) {
     e.stopPropagation();
     const st = useLibrary.getState();
     if (st.mode !== 'library' || st.dragging) return;
-    if (st.hovered !== bookId) {
-      st.setHovered(bookId);
+    if (st.hovered !== data.key) {
+      st.setHovered(data.key);
       playTick();
     }
   };
 
   const onPointerOut = () => {
     const st = useLibrary.getState();
-    if (st.hovered === bookId) st.setHovered(null);
+    if (st.hovered === data.key) st.setHovered(null);
   };
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
@@ -195,7 +195,7 @@ export function Book({ data }: { data: PlacedBook }) {
         s.current.dragZ = 0;
         playTick();
       } else {
-        cur.open(bookId);
+        cur.open(bookId, data.key);
       }
     };
 
@@ -220,7 +220,7 @@ export function Book({ data }: { data: PlacedBook }) {
         // Description card sits just below the pulled-out book, as in the reference.
         <Html position={[0, -data.h / 2 - 0.42, data.d / 2 + 0.2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="book-tip">
-            <span className="book-tip__title">{meta.title}</span>
+            <span className="book-tip__title">{data.title}</span>
             <span className="book-tip__blurb">{meta.blurb}</span>
           </div>
         </Html>

@@ -266,7 +266,7 @@ export function Shelf() {
         </mesh>
       ))}
       {/* Dividers */}
-      {[BAYS[0][1] + 0.04, BAYS[1][1] + 0.04].map((x) => (
+      {BAYS.slice(0, -1).map(([, hi]) => hi + 0.04).map((x) => (
         <mesh key={`d${x}`} position={[x, (top + bottom) / 2, zMid]} material={wood} castShadow receiveShadow>
           <boxGeometry args={[0.07, top - bottom, depth]} />
         </mesh>
@@ -303,7 +303,6 @@ function Objects() {
 
   const baseL0 = LEVEL_BASE[0];
   const baseL1 = LEVEL_BASE[1];
-  const baseL2 = LEVEL_BASE[2];
 
   return (
     <group>
@@ -316,7 +315,7 @@ function Objects() {
       </mesh>
 
       {/* Picture leaning on the middle shelf, right bay */}
-      <group position={[2.62, baseL1 + 0.42, -0.2]} rotation={[0, 0, -0.08]}>
+      <group position={[2.35, baseL1 + 0.42, -0.2]} rotation={[0, 0, -0.08]}>
         <mesh material={wood} castShadow>
           <boxGeometry args={[0.5, 0.7, 0.05]} />
         </mesh>
@@ -350,7 +349,7 @@ function Objects() {
       <Clock position={[1.7, CROWN_Y + 0.4, -0.1]} brass={brass} cream={cream} />
 
       {/* Plant on the top shelf, right bay */}
-      <group position={[2.6, baseL2, 0]}>
+      <group position={[2.85, baseL1, 0]}>
         <mesh position={[0, 0.16, 0]} castShadow>
           <cylinderGeometry args={[0.16, 0.12, 0.3, 24]} />
           <meshStandardMaterial color="#7a4a2e" roughness={0.8} />

@@ -1,16 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { books, type BookId } from './content';
 import { useLibrary } from './store';
 import { playThud, setSoundMuted } from './sound';
 import { Reader } from './reader/Reader';
+import { SHELF_KEYS, SHELF_SPINES, idOfKey } from './scene/layout';
 import { BookOverlay } from './reader/BookOverlay';
 import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
 
 // The 3D scene (Three.js, R3F, post-processing) is split out and loaded on demand.
 const LibraryScene = lazy(() => import('./scene/Scene'));
 
-const ORDER: BookId[] = books.map((b) => b.id);
+const ORDER: string[] = SHELF_KEYS;
 
 function detectWebGL(): boolean {
   try {
@@ -74,9 +74,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [mode, active, immersive, threeD]);
 
-  const openBook = useCallback((id: BookId) => {
+  const openBook = useCallback((key: string) => {
     setIndexOpen(false);
-    useLibrary.getState().open(id);
+    useLibrary.getState().open(idOfKey(key), key);
     playThud();
   }, []);
 
@@ -138,6 +138,12 @@ export default function App() {
 
       {!fallback && <Hud visible={introDone && libraryVisible} onOpenIndex={() => toggleIndex(true)} />}
 
+      {showScene && (
+        <div className={`wall-title ${libraryVisible ? '' : 'wall-title--hidden'}`} aria-hidden="true">
+          <span>Preethika Miryala</span>
+          <strong>Library</strong>
+        </div>
+      )}
       {!fallback && <Footer visible={introDone && mode === 'library' && !indexOpen} touch={touch} />}
 
       {!fallback && <Cursor />}
@@ -156,7 +162,7 @@ export default function App() {
 
       {/* Hover label for keyboard focus, shown as a small line for screen-reader and sighted users */}
       <p className="sr-only" aria-live="polite">
-        {hovered ? `Focused on ${books.find((b) => b.id === hovered)?.title}. Press Enter to open.` : ''}
+        {hovered ? `Focused on ${SHELF_SPINES.find((s) => s.key === hovered)?.title ?? hovered}. Press Enter to open.` : ''}
       </p>
 
       <AnimatePresence>

@@ -169,6 +169,9 @@ export function Footer({ visible, touch }: { visible: boolean; touch: boolean })
  * Accessible list of the nine books. It is the keyboard and screen-reader route
  * through the library, and the main view when WebGL is unavailable.
  */
+/** Books listed in the index: the ones on the shelf. */
+const INDEX_IDS: BookId[] = ['about', 'projects', 'internship'];
+
 export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId) => void; onClose?: () => void; fallback: boolean }) {
   return (
     <motion.div
@@ -183,7 +186,7 @@ export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId)
       <div className="index__head">
         <div>
           <p className="eyebrow">Index</p>
-          <h2>Nine books on the shelf</h2>
+          <h2>Books on the shelf</h2>
         </div>
         {onClose && (
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close index">
@@ -192,7 +195,7 @@ export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId)
         )}
       </div>
       <ol className="index__list">
-        {books.map((b, i) => (
+        {books.filter((b) => INDEX_IDS.includes(b.id)).map((b, i) => (
           <li key={b.id}>
             <button type="button" className="index__item" onClick={() => onPick(b.id)} style={{ ['--spine' as string]: b.color }}>
               <span className="index__n">{String(i + 1).padStart(2, '0')}</span>

@@ -1573,3 +1573,32 @@ canvas {
   font-size: 12px;
   color: #f3e6c8;
 }
+
+/* Right-wall title, lit by the room like the reference */
+.wall-title {
+  position: fixed;
+  right: 7vw;
+  top: 9vh;
+  z-index: 2;
+  pointer-events: none;
+  color: #f1e4c8;
+  text-align: left;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.6s ease;
+}
+.wall-title span {
+  display: block;
+  font-family: var(--serif, Georgia, serif);
+  font-size: clamp(20px, 2.4vw, 38px);
+  opacity: 0.9;
+}
+.wall-title strong {
+  display: block;
+  font-family: var(--serif, Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(44px, 5.6vw, 92px);
+  line-height: 1.05;
+}
+.wall-title--hidden {
+  opacity: 0;
+}

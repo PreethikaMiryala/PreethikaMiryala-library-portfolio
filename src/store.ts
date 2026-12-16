@@ -8,8 +8,10 @@ export type BookPhase = 'closed' | 'opening' | 'open' | 'closing';
 interface LibraryState {
   /** Which book is currently open in the reader (null = library view). */
   active: BookId | null;
+  /** The shelf spine that was picked (Project 1–5 share one book id). */
+  activeKey: string | null;
   mode: Mode;
-  hovered: BookId | null;
+  hovered: string | null;
   /** Book the cursor is currently over, used for the custom cursor. */
   dragging: BookId | null;
   night: boolean;
@@ -30,12 +32,12 @@ interface LibraryState {
   turning: boolean;
   /** Spread each book was last left on, so reopening resumes the reading position. */
   bookmarks: Partial<Record<BookId, number>>;
-  open: (id: BookId) => void;
+  open: (id: BookId, key?: string) => void;
   close: () => void;
   requestClose: () => void;
   finishClose: () => void;
   setMode: (m: Mode) => void;
-  setHovered: (id: BookId | null) => void;
+  setHovered: (key: string | null) => void;
   setDragging: (id: BookId | null) => void;
   setFocus: (f: 'clock' | null) => void;
   setBookPhase: (p: BookPhase) => void;
@@ -53,6 +55,7 @@ interface LibraryState {
 
 export const useLibrary = create<LibraryState>((set, get) => ({
   active: null,
+  activeKey: null,
   mode: 'library',
   hovered: null,
   dragging: null,
@@ -69,17 +72,17 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   spreadCount: 1,
   turning: false,
   bookmarks: {},
-  open: (id) => {
+  open: (id, key) => {
     const start = get().bookmarks[id] ?? 0;
-    set({ active: id, mode: 'focus', bookPhase: 'opening', spread: start, targetSpread: start, turning: false, hovered: null });
+    set({ active: id, activeKey: key ?? id, mode: 'focus', bookPhase: 'opening', spread: start, targetSpread: start, turning: false, hovered: null });
   },
-  close: () => set({ active: null, mode: 'library', bookPhase: 'closed' }),
+  close: () => set({ active: null, activeKey: null, mode: 'library', bookPhase: 'closed' }),
   requestClose: () => {
     const s = get();
     if (!s.active || s.bookPhase === 'closing') return;
     set({ bookPhase: 'closing', mode: 'focus', bookmarks: { ...s.bookmarks, [s.active]: s.spread } });
   },
-  finishClose: () => set({ active: null, mode: 'library', bookPhase: 'closed', turning: false }),
+  finishClose: () => set({ active: null, activeKey: null, mode: 'library', bookPhase: 'closed', turning: false }),
   setMode: (mode) => set({ mode }),
   setHovered: (hovered) => set({ hovered }),
   setDragging: (dragging) => set({ dragging }),
