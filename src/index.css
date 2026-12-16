@@ -499,9 +499,8 @@ canvas {
   gap: 14px;
   padding: 18px;
   perspective: 2200px;
-  background: radial-gradient(ellipse at center, rgba(18, 13, 10, 0.86), rgba(8, 5, 4, 0.96));
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* Light veil so the library stays visible behind the open book, as in the reference */
+  background: radial-gradient(ellipse at center, rgba(14, 10, 8, 0.45), rgba(8, 5, 4, 0.8));
 }
 
 .book {
@@ -588,7 +587,9 @@ canvas {
   pointer-events: none;
   background:
     linear-gradient(90deg, rgba(60, 35, 15, 0.22), transparent 3.5%),
-    linear-gradient(270deg, rgba(60, 35, 15, 0.12), transparent 2.5%);
+    linear-gradient(270deg, rgba(60, 35, 15, 0.12), transparent 2.5%),
+    /* the gutter where the two pages meet at the spine */
+    linear-gradient(90deg, transparent 47%, rgba(60, 35, 15, 0.14) 49.5%, rgba(255, 255, 255, 0.25) 50.5%, transparent 53%);
   z-index: 1;
 }
 

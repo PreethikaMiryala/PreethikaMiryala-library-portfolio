@@ -56,17 +56,33 @@ export function Reader({ id, onClose, reduced }: ReaderProps) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Drag or swipe across the page to turn it, as with a real book.
+  const drag = useRef<number | null>(null);
+  const onStageDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, a, input, textarea, select')) return;
+    drag.current = e.clientX;
+  };
+  const onStageUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    drag.current = null;
+    if (start === null) return;
+    const dx = e.clientX - start;
+    if (dx < -70) next();
+    else if (dx > 70) prev();
+  };
+
   const page = pages[index];
+  // A page pivots on the spine: forward turns fold away to the left, back turns to the right.
   const variants = {
     enter: (d: number) =>
       shouldReduce
         ? { opacity: 0 }
-        : { rotateY: d > 0 ? 70 : -70, opacity: 0, transformOrigin: d > 0 ? 'left center' : 'right center' },
+        : { rotateY: d > 0 ? 110 : -110, opacity: 0.6, transformOrigin: d > 0 ? 'left center' : 'right center' },
     center: { rotateY: 0, opacity: 1, transformOrigin: 'center center' },
     exit: (d: number) =>
       shouldReduce
         ? { opacity: 0 }
-        : { rotateY: d > 0 ? -70 : 70, opacity: 0, transformOrigin: d > 0 ? 'left center' : 'right center' },
+        : { rotateY: d > 0 ? -110 : 110, opacity: 0.6, transformOrigin: d > 0 ? 'left center' : 'right center' },
   };
 
   return (
@@ -82,9 +98,10 @@ export function Reader({ id, onClose, reduced }: ReaderProps) {
     >
       <motion.div
         className="book"
-        initial={shouldReduce ? false : { y: 40, scale: 0.94, opacity: 0 }}
-        animate={{ y: 0, scale: 1, opacity: 1 }}
-        transition={{ duration: shouldReduce ? 0.2 : 0.8, ease: [0.2, 0.7, 0.2, 1] }}
+        // The book turns toward the viewer as it comes off the shelf.
+        initial={shouldReduce ? false : { rotateY: 38, x: 200, scale: 0.84, opacity: 0 }}
+        animate={{ rotateY: 0, x: 0, scale: 1, opacity: 1 }}
+        transition={{ duration: shouldReduce ? 0.2 : 1.1, ease: [0.2, 0.7, 0.2, 1] }}
         style={{ ['--accent' as string]: meta.accent }}
       >
         {/* Leather cover: swings open on the left edge */}
@@ -93,7 +110,7 @@ export function Reader({ id, onClose, reduced }: ReaderProps) {
           aria-hidden={opened}
           initial={false}
           animate={{ rotateY: opened ? -172 : 0 }}
-          transition={{ duration: shouldReduce ? 0.01 : 1.1, ease: [0.45, 0.05, 0.2, 1] }}
+          transition={{ duration: shouldReduce ? 0.01 : 1.4, ease: [0.55, 0.0, 0.2, 1] }}
           style={{ background: meta.color, pointerEvents: opened ? 'none' : 'auto' }}
         >
           <div className="book__cover-inner">
@@ -129,7 +146,7 @@ export function Reader({ id, onClose, reduced }: ReaderProps) {
             </div>
           </header>
 
-          <div className="book__stage">
+          <div className="book__stage" onPointerDown={onStageDown} onPointerUp={onStageUp} onPointerLeave={() => (drag.current = null)}>
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               <motion.div
                 key={`${id}-${index}`}
@@ -139,7 +156,7 @@ export function Reader({ id, onClose, reduced }: ReaderProps) {
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ duration: shouldReduce ? 0.15 : 0.55, ease: [0.3, 0.1, 0.2, 1] }}
+                transition={{ duration: shouldReduce ? 0.15 : 0.7, ease: [0.45, 0.05, 0.25, 1] }}
               >
                 <div className="book__content">{page.render({ goTo })}</div>
               </motion.div>
