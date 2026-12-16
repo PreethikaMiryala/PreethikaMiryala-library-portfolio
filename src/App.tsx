@@ -4,6 +4,7 @@ import { books, type BookId } from './content';
 import { useLibrary } from './store';
 import { playThud, setSoundMuted } from './sound';
 import { Reader } from './reader/Reader';
+import { BookOverlay } from './reader/BookOverlay';
 import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
 
 // The 3D scene (Three.js, R3F, post-processing) is split out and loaded on demand.
@@ -63,13 +64,15 @@ export default function App() {
 
   useEffect(() => setSoundMuted(muted), [muted]);
 
+  // Immersive mode with WebGL: the 3D book drives the open sequence and sets 'reading' itself.
+  const threeD = webgl === true && fontsReady && immersive;
+
   /* Opening: book is picked, camera moves in, then the reader appears. */
   useEffect(() => {
-    if (mode !== 'focus' || !active) return;
-    const immediate = !immersive || reduced;
-    const t = setTimeout(() => useLibrary.getState().setMode('reading'), immediate ? 60 : 1250);
+    if (mode !== 'focus' || !active || threeD) return;
+    const t = setTimeout(() => useLibrary.getState().setMode('reading'), immersive ? 1250 : 60);
     return () => clearTimeout(t);
-  }, [mode, active, immersive, reduced]);
+  }, [mode, active, immersive, threeD]);
 
   const openBook = useCallback((id: BookId) => {
     setIndexOpen(false);
@@ -84,9 +87,11 @@ export default function App() {
   }, []);
 
   const closeBook = useCallback(() => {
-    useLibrary.getState().close();
+    // The 3D book animates back to the shelf; the fallback reader closes at once.
+    if (threeD) useLibrary.getState().requestClose();
+    else useLibrary.getState().close();
     playThud();
-  }, []);
+  }, [threeD]);
 
   /* Keyboard: arrows move along the shelf, Enter opens the chosen book. */
   useEffect(() => {
@@ -155,7 +160,12 @@ export default function App() {
       </p>
 
       <AnimatePresence>
-        {active && mode === 'reading' && <Reader key={active} id={active} onClose={closeBook} reduced={reduced} />}
+        {active && mode === 'reading' &&
+          (threeD ? (
+            <BookOverlay key={active} id={active} />
+          ) : (
+            <Reader key={active} id={active} onClose={closeBook} reduced={reduced} />
+          ))}
       </AnimatePresence>
     </div>
   );

@@ -206,7 +206,7 @@ export function Book({ data }: { data: PlacedBook }) {
   const showTip = isHovered && mode === 'library';
 
   return (
-    <group ref={group} position={[data.x, data.y, data.z]}>
+    <group ref={group} position={[data.x, data.y, data.z]} visible={!isActive}>
       <mesh
         geometry={geometry}
         material={materials}

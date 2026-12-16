@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Book } from './Book';
 import { buildLayout, SHELF, BAYS, LEVEL_BASE } from './layout';
 import { useLibrary } from '../store';
+import { playThud } from '../sound';
 import {
   floorTexture,
   glowTexture,
@@ -67,7 +68,7 @@ export function Room() {
       </mesh>
 
       <Window />
-      <FramedPrint position={[4.6, 3.1, -1.16]} />
+      <PhotoFrame position={[4.6, 3.1, -1.16]} />
     </group>
   );
 }
@@ -171,26 +172,70 @@ function Stars({ w, h }: { w: number; h: number }) {
   return <points geometry={geometry} material={mat} />;
 }
 
-function FramedPrint({ position }: { position: [number, number, number] }) {
+/** Photo in a wooden frame with a small brass picture light. Clicking opens About Me. */
+function PhotoFrame({ position }: { position: [number, number, number] }) {
   const frame = useWood(1, 1, '#4a2f1f');
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  const W = 0.74;
+  const H = 0.98;
+
+  useEffect(() => {
+    let alive = true;
+    new THREE.TextureLoader().load('/media/photo.jpg', (t) => {
+      if (!alive) return;
+      // Cover-crop the photo to the frame's aspect ratio.
+      const img = t.image as HTMLImageElement;
+      const a = img.width / img.height;
+      const p = W / H;
+      if (a > p) {
+        t.repeat.set(p / a, 1);
+        t.offset.set((1 - p / a) / 2, 0);
+      } else {
+        t.repeat.set(1, a / p);
+        t.offset.set(0, (1 - a / p) / 2);
+      }
+      t.colorSpace = THREE.SRGBColorSpace;
+      setTex(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const open = () => {
+    const st = useLibrary.getState();
+    if (st.mode !== 'library' || st.active) return;
+    st.open('about');
+    playThud();
+  };
+
   return (
     <group position={position}>
       <mesh material={frame} castShadow>
         <boxGeometry args={[0.9, 1.15, 0.06]} />
       </mesh>
-      <mesh position={[0, 0, 0.035]}>
-        <planeGeometry args={[0.74, 0.98]} />
-        <meshStandardMaterial color="#e7dcc3" roughness={0.9} />
+      <mesh
+        position={[0, 0, 0.035]}
+        onClick={(e) => {
+          e.stopPropagation();
+          open();
+        }}
+        onPointerOver={() => (document.body.style.cursor = 'pointer')}
+        onPointerOut={() => (document.body.style.cursor = '')}
+      >
+        <planeGeometry args={[W, H]} />
+        {tex ? <meshBasicMaterial map={tex} color="#e6dccd" /> : <meshStandardMaterial color="#e7dcc3" roughness={0.9} />}
       </mesh>
-      {/* Simple abstract mark, drawn as shapes rather than an image */}
-      <mesh position={[0, 0.12, 0.04]}>
-        <circleGeometry args={[0.18, 40]} />
-        <meshStandardMaterial color="#7a4a2e" roughness={0.9} />
+      {/* Brass picture light over the frame, with a warm pool of light on the photo */}
+      <mesh position={[0, 0.6, 0.09]} castShadow>
+        <boxGeometry args={[0.36, 0.05, 0.08]} />
+        <meshStandardMaterial color="#c9a25e" metalness={0.8} roughness={0.35} />
       </mesh>
-      <mesh position={[0, -0.24, 0.04]}>
-        <boxGeometry args={[0.5, 0.04, 0.005]} />
-        <meshStandardMaterial color="#3d2a20" roughness={0.9} />
+      <mesh position={[0, 0.575, 0.13]}>
+        <boxGeometry args={[0.3, 0.012, 0.02]} />
+        <meshBasicMaterial color="#ffe2a8" toneMapped={false} />
       </mesh>
+      <pointLight position={[0, 0.5, 0.45]} color="#ffd9a0" intensity={0.5} distance={2.2} decay={2} />
     </group>
   );
 }
@@ -350,7 +395,6 @@ function Objects() {
 function Clock({ position, brass, cream }: { position: [number, number, number]; brass: THREE.Material; cream: THREE.Material }) {
   const hourHand = useRef<THREE.Mesh>(null!);
   const minuteHand = useRef<THREE.Mesh>(null!);
-  const zoom = useRef<THREE.Group>(null!);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1f17', roughness: 0.6 }), []);
   useFrame(() => {
     const now = new Date();
@@ -360,19 +404,15 @@ function Clock({ position, brass, cream }: { position: [number, number, number];
     if (hourHand.current) hourHand.current.rotation.z = -((h / 12) * Math.PI * 2);
   });
 
-  /** Hover eases the clock toward the viewer and enlarges it. */
+  /** Hover moves the camera in on the clock face (the camera rig reads `focus`). */
   const setZoom = (on: boolean) => {
-    const reduced = useLibrary.getState().reducedMotion;
-    const dur = reduced ? 0 : 0.6;
-    const s = on ? 1.6 : 1;
-    gsap.to(zoom.current.scale, { x: s, y: s, z: s, duration: dur, ease: 'power3.out' });
-    gsap.to(zoom.current.position, { z: on ? 0.7 : 0, duration: dur, ease: 'power3.out' });
+    useLibrary.getState().setFocus(on && useLibrary.getState().mode === 'library' ? 'clock' : null);
     document.body.style.cursor = on ? 'zoom-in' : '';
   };
 
   return (
     <group position={position}>
-      <group ref={zoom} onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
+      <group onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
       {/* Base */}
       <mesh position={[0, -0.36, 0]} castShadow material={dark}>
         <boxGeometry args={[0.36, 0.1, 0.24]} />

@@ -1469,3 +1469,107 @@ canvas {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── 3D book overlay: text sits on the open physical book ── */
+.bookdom {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.bookdom__spread {
+  position: absolute;
+  display: flex;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 0.25s ease;
+}
+.bookdom--turning {
+  opacity: 0;
+  pointer-events: none;
+}
+.bookdom__side {
+  position: relative;
+  width: 50%;
+  height: 100%;
+  padding: calc(var(--ppu) * 0.07) calc(var(--ppu) * 0.075);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: calc(var(--ppu) * 0.026);
+  line-height: 1.5;
+  opacity: 1;
+  transform: none;
+  inset: auto;
+}
+.bookdom__side--blank {
+  pointer-events: none;
+}
+.bookdom__side .book__content {
+  height: 100%;
+  overflow-y: auto;
+}
+.bookdom__num {
+  position: absolute;
+  bottom: calc(var(--ppu) * 0.035);
+  font-size: calc(var(--ppu) * 0.02);
+  color: rgba(70, 50, 30, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.bookdom__side--left .bookdom__num { left: 8%; }
+.bookdom__side--right .bookdom__num { right: 8%; }
+.bookdom__spread--narrow .bookdom__side { width: 100%; }
+.bookdom__bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 16px;
+  border-radius: 999px;
+  background: rgba(250, 244, 230, 0.92);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  color: var(--ink);
+}
+.bookdom__title {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 15px;
+}
+.bookdom__select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(90, 60, 30, 0.3);
+  background: #fffaf0;
+  color: var(--ink);
+  max-width: 220px;
+}
+.bookdom__nav {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: auto;
+  color: #f3e6c8;
+}
+.bookdom__nav .btn--ghost {
+  background: rgba(250, 244, 230, 0.92);
+  color: var(--ink);
+  border-color: rgba(90, 60, 30, 0.3);
+}
+.bookdom__nav .btn--ghost:disabled {
+  opacity: 0.45;
+}
+.bookdom__hint {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.55);
+  font-size: 12px;
+  color: #f3e6c8;
+}

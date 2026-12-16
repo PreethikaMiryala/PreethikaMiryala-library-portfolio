@@ -4,10 +4,13 @@ import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Room, Shelf, Desk, Lamp, Dust } from './Library';
-import { buildLayout, featurePositions } from './layout';
+import { PhysicalBook } from './PhysicalBook';
+import { readingDistance, BOOK } from './bookPose';
 import { useLibrary } from '../store';
 
-const PLACED_POS = featurePositions(buildLayout());
+/** Camera view of the clock face, which sits on the cabinet at (1.7, 4.83, -0.1). */
+const CLOCK_POS: [number, number, number] = [1.7, 4.83, 1.25];
+const CLOCK_LOOK: [number, number, number] = [1.7, 4.83, -0.1];
 
 const NIGHT_AMBIENT = new THREE.Color('#3a2a20');
 const DAY_AMBIENT = new THREE.Color('#e9dcc2');
@@ -43,23 +46,34 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     }
   }, [size.width, size.height, camera]);
 
-  // React to the open/close state with cinematic tweens.
+  // Move the camera for the current state: the reading pose while a book is open,
+  // the clock close-up when the clock is hovered, otherwise the shelf view.
   useEffect(() => {
-    let prev = useLibrary.getState().active;
-    return useLibrary.subscribe((state) => {
-      if (state.active === prev) return;
-      prev = state.active;
-      const dur = reduced ? 0.01 : 1.5;
-      if (state.active) {
-        const [bx, by, bz] = PLACED_POS[state.active] ?? [0, 2.5, 0];
-        gsap.to(cur.current.pos, { x: bx + 0.1, y: by + 0.2, z: bz + 2.5, duration: dur, ease: 'power3.inOut' });
-        gsap.to(cur.current.look, { x: bx, y: by + 0.05, z: bz, duration: dur, ease: 'power3.inOut' });
+    const aim = (pos: number[], look: number[], dur: number) => {
+      gsap.to(cur.current.pos, { x: pos[0], y: pos[1], z: pos[2], duration: dur, ease: 'power3.inOut', overwrite: true });
+      gsap.to(cur.current.look, { x: look[0], y: look[1], z: look[2], duration: dur, ease: 'power3.inOut', overwrite: true });
+    };
+    const apply = (st: ReturnType<typeof useLibrary.getState>) => {
+      const dur = reduced ? 0.01 : 1.4;
+      const reading = st.active !== null && (st.bookPhase === 'opening' || st.bookPhase === 'open');
+      if (reading) {
+        const aspect = size.width / size.height;
+        const D = readingDistance(aspect);
+        const [cx, cy, cz] = BOOK.CENTER;
+        aim([cx, cy, cz + D], [cx, cy, cz], dur);
+      } else if (st.focus === 'clock' && st.active === null) {
+        aim(CLOCK_POS, CLOCK_LOOK, reduced ? 0.01 : 0.7);
       } else {
         const aspect = size.width / size.height;
-        const hx = aspect > 1.3 ? 0.6 : 0.2;
-        gsap.to(cur.current.pos, { x: hx, y: 2.4, z: homeZ.current, duration: dur, ease: 'power3.inOut' });
-        gsap.to(cur.current.look, { x: aspect > 1.3 ? 0.4 : 0, y: 2.3, z: 0, duration: dur, ease: 'power3.inOut' });
+        aim(
+          [aspect > 1.3 ? 0.6 : 0.2, 2.4, homeZ.current],
+          [aspect > 1.3 ? 0.4 : 0, 2.3, 0],
+          dur,
+        );
       }
+    };
+    return useLibrary.subscribe((state, prev) => {
+      if (state.active !== prev.active || state.focus !== prev.focus || state.bookPhase !== prev.bookPhase) apply(state);
     });
     // size is read at call time; it is stable for the life of the rig
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,6 +153,7 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       <Shelf />
       <Desk />
       <Lamp />
+      <PhysicalBook />
       <Dust count={lite ? 60 : 180} />
       <CameraRig reduced={reduced} />
       {!lite && (

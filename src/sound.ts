@@ -22,14 +22,43 @@ function ensure() {
     for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
   }
   if (ctx.state === 'suspended') void ctx.resume();
+  loadPop(ctx);
   return ctx;
 }
 
-/** A soft wooden knock, used when a book is picked or put back. */
+/** The pop sample, decoded once. Null until it has loaded (or if it fails). */
+let popBuffer: AudioBuffer | null = null;
+let popLoading = false;
+
+function loadPop(c: AudioContext) {
+  if (popLoading || popBuffer) return;
+  popLoading = true;
+  fetch('/media/sfx/pop.mp3')
+    .then((r) => r.arrayBuffer())
+    .then((b) => c.decodeAudioData(b))
+    .then((buf) => {
+      popBuffer = buf;
+    })
+    .catch(() => {
+      popLoading = false;
+    });
+}
+
+/** Pop sound for picking a book off the shelf and putting it back. Falls back to a synthesised knock. */
 export function playThud() {
   if (muted) return;
   const c = ensure();
   if (!c) return;
+  if (popBuffer) {
+    const src = c.createBufferSource();
+    const gain = c.createGain();
+    src.buffer = popBuffer;
+    gain.gain.value = 0.8;
+    src.connect(gain).connect(c.destination);
+    src.start();
+    return;
+  }
+  loadPop(c);
   const osc = c.createOscillator();
   const gain = c.createGain();
   osc.type = 'sine';
