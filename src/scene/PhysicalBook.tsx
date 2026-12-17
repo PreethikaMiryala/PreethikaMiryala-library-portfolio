@@ -8,6 +8,7 @@ import { spineTexture } from '../textures';
 import { spreadsFor } from '../reader/spreads';
 import { playPageTurn } from '../sound';
 import { BOOK } from './bookPose';
+import { bookRig } from './bookRig';
 import { coverArtTexture, endpaperTexture, paperTexture } from './bookTextures';
 
 const { PW, PH, CENTER } = BOOK;
@@ -16,7 +17,7 @@ const SHEET_T = 0.0045;
 /** Blank sheets that never turn but give the block its weight. */
 const FILLER = 16;
 /** How far the boards overhang the pages. */
-const OVER = 0.025;
+const OVER = 0.04;
 const BOARD_T = 0.02;
 const BASE_Z = 0.002;
 const TURN_SECONDS = 1.1;
@@ -60,16 +61,45 @@ interface Sheet {
  */
 function bendSheet(pos: Float32Array, base: Float32Array, alpha: number) {
   const lift = Math.sin(alpha);
+  // Turning pages sweep in a flatter arc (depth scaled by K), so they lift away
+  // rather than rushing toward the camera.
+  const K = 0.5;
+  // Flat pages are slightly bowed: their outer top and bottom edges rise, like real paper.
+  const flat = 1 - Math.abs(lift);
   for (let i = 0; i < pos.length; i += 3) {
     const x0 = base[i];
     const y0 = base[i + 1];
     const s = x0 / PW;
     const a = alpha - lift * 0.32 * s * (0.55 + 0.45 * s);
     const cup = 0.018 * lift * (1 - (y0 / (PH / 2)) ** 2) * s;
+    const bow = 0.02 * flat * s * (2 * y0 / PH) ** 2;
+    // Like the reference book: the page block is tallest at the spine and its top and
+    // bottom edges curve down toward the outer edge.
+    const shrink = 1 - 0.09 * flat * s * s;
     pos[i] = x0 * Math.cos(a);
-    pos[i + 1] = y0;
-    pos[i + 2] = x0 * Math.sin(a) + cup;
+    pos[i + 1] = y0 * shrink;
+    pos[i + 2] = x0 * Math.sin(a) * K + cup + bow;
   }
+}
+
+let foreTex: THREE.CanvasTexture | null = null;
+/** Fine striations for the stacked page edge, shared by every book. */
+function foreStripeTexture(): THREE.CanvasTexture {
+  if (foreTex) return foreTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 4;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f1e4c2';
+  g.fillRect(0, 0, 64, 4);
+  for (let x = 0; x < 64; x += 4) {
+    g.fillStyle = '#b89a62';
+    g.fillRect(x, 0, 1, 4);
+  }
+  foreTex = new THREE.CanvasTexture(c);
+  foreTex.colorSpace = THREE.SRGBColorSpace;
+  foreTex.wrapS = foreTex.wrapT = THREE.RepeatWrapping;
+  return foreTex;
 }
 
 function BookBody({ id }: { id: BookId }) {
@@ -147,12 +177,40 @@ function BookBody({ id }: { id: BookId }) {
 
     const geos: THREE.BufferGeometry[] = [boardGeo, backGeo, spineGeo, ...sheets.map((s) => s.geo)];
     const mats: THREE.Material[] = [boardMat, coverMat, endMat, paperMat, spineMat];
+    // Fore-edge: the stacked page block visible at the outer edge, as in a real book.
+    const foreGeo = new THREE.BoxGeometry(0.012, PH * 0.9, coverZ);
+    const foreMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: foreStripeTexture(), roughness: 0.9 });
+    const fore = new THREE.Mesh(foreGeo, foreMat);
+    fore.position.set(PW + 0.006, 0, coverZ / 2);
+    fore.castShadow = true;
+    fore.receiveShadow = true;
     const leftBoard = new THREE.Mesh(backGeo, [boardMat, boardMat, boardMat, boardMat, endMat, boardMat]);
     leftBoard.position.set(-PW / 2, 0, -BOARD_T / 2);
     leftBoard.visible = false;
+    // Endpaper plate on the left board, the size of the page block, so the board only
+    // shows as a brown frame around the pages.
+    const endPlateMat = new THREE.MeshStandardMaterial({ map: endpaperTexture('#d9c7a0'), roughness: 0.9 });
+    // Bend the plate like the page block: tallest at the spine (x = 0 in world space),
+    // narrowing toward the outer edge.
+    const endPlateGeo = new THREE.PlaneGeometry(PW, PH, 24, 2);
+    {
+      const ep = endPlateGeo.attributes.position;
+      for (let i = 0; i < ep.count; i++) {
+        const u = (ep.getX(i) + PW / 2) / PW; // 0 at the outer edge, 1 at the spine
+        ep.setY(i, ep.getY(i) * (1 - 0.09 * (1 - u) * (1 - u)));
+      }
+      ep.needsUpdate = true;
+    }
+    const endPlate = new THREE.Mesh(endPlateGeo, endPlateMat);
+    endPlate.position.set(0, 0, BOARD_T / 2 + 0.001);
+    leftBoard.add(endPlate);
     leftBoard.castShadow = true;
     leftBoard.receiveShadow = true;
-    return { coverBox, back, leftBoard, spine, sheets, geos, mats };
+    geos.push(foreGeo);
+    mats.push(foreMat);
+    geos.push(endPlateGeo);
+    mats.push(endPlateMat);
+    return { coverBox, back, leftBoard, fore, spine, sheets, geos, mats };
   }, [id, M, coverZ, meta.title, meta.blurb, shelf.color, shelf.num, shelf.sub]);
 
   // Free the GPU buffers when the book is closed.
@@ -176,6 +234,7 @@ function BookBody({ id }: { id: BookId }) {
     lastPhase: '' as string,
     cur: useLibrary.getState().spread,
     turn: null as null | { idx: number; dir: 1 | -1; t: number },
+    openSince: 0,
     init: false,
   });
 
@@ -212,6 +271,7 @@ function BookBody({ id }: { id: BookId }) {
 
   /** Position the book between the shelf (p = 0) and the reading pose (p = 1), with cover openness o. */
   const applyPose = (p: number, o: number) => {
+    bookRig.p = p;
     const g = root.current;
     if (!g) return;
     const start = new THREE.Vector3(shelf.x - coverZ / 2, shelf.y, shelf.z + PW / 2);
@@ -219,10 +279,29 @@ function BookBody({ id }: { id: BookId }) {
     g.position.lerpVectors(start, end, p);
     g.rotation.set(-0.14 * Math.sin(Math.PI * p), lerp(Math.PI / 2, 0, p), 0);
     hinge.current.rotation.y = -o * Math.PI;
+    // The front cover sweeps from the front of the page block to beneath it, so when
+    // the book is open the cover no longer hides the left pages.
+    // The cover swings in front of the pages and only drops beneath them in the last part
+    // of the arc, so it never cuts through the page block. Opening and closing use the
+    // same curve, so the close is the open motion played back.
+    const t = clamp01((o - 0.55) / 0.45);
+    const drop = t * t * (3 - 2 * t);
+    hinge.current.position.z = coverZ + (-coverZ - BOARD_T - 0.001) * drop;
   };
 
   useFrame((_, dt) => {
     const st = useLibrary.getState();
+    // The reader fades in over the 3D book. Once it is opaque the 3D book is hidden;
+    // on close the 3D book is shown again at once so it can play its return.
+    const now = performance.now();
+    if (st.bookPhase === 'open') {
+      if (!state.current.openSince) state.current.openSince = now;
+    } else {
+      state.current.openSince = 0;
+    }
+    if (root.current) {
+      root.current.visible = !(st.bookPhase === 'open' && state.current.openSince && now - state.current.openSince > 480);
+    }
     const my = state.current;
     const speed = st.reducedMotion ? 40 : 1;
     const step = Math.min(dt, 1 / 30) * speed;
@@ -296,6 +375,7 @@ function BookBody({ id }: { id: BookId }) {
       </group>
       <primitive object={assets.back} />
       <primitive object={assets.leftBoard} />
+      <primitive object={assets.fore} />
       <primitive object={assets.spine} />
       {assets.sheets.map((s, i) => (
         <primitive key={i} object={s.mesh} />

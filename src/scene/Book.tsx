@@ -217,9 +217,10 @@ export function Book({ data }: { data: PlacedBook }) {
         onPointerDown={onPointerDown}
       />
       {showTip && (
-        // Description card sits just below the pulled-out book, as in the reference.
-        <Html position={[0, -data.h / 2 - 0.42, data.d / 2 + 0.2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        // A dark plaque floats above the pulled-out book, like a label above the shelf.
+        <Html position={[0, data.h / 2 + 0.32, data.d / 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="book-tip">
+            {data.num && <span className="book-tip__eyebrow">{data.num}</span>}
             <span className="book-tip__title">{data.title}</span>
             <span className="book-tip__blurb">{meta.blurb}</span>
           </div>
