@@ -8,6 +8,7 @@ import { spineTexture } from '../textures';
 import { spreadsFor } from '../reader/spreads';
 import { playPageTurn } from '../sound';
 import { BOOK } from './bookPose';
+import { bookRig } from './bookRig';
 import { coverArtTexture, endpaperTexture, paperTexture } from './bookTextures';
 
 const { PW, PH, CENTER } = BOOK;
@@ -16,7 +17,7 @@ const SHEET_T = 0.0045;
 /** Blank sheets that never turn but give the block its weight. */
 const FILLER = 16;
 /** How far the boards overhang the pages. */
-const OVER = 0.025;
+const OVER = 0.04;
 const BOARD_T = 0.02;
 const BASE_Z = 0.002;
 const TURN_SECONDS = 1.1;
@@ -60,15 +61,21 @@ interface Sheet {
  */
 function bendSheet(pos: Float32Array, base: Float32Array, alpha: number) {
   const lift = Math.sin(alpha);
+  // Turning pages sweep in a flatter arc (depth scaled by K), so they lift away
+  // rather than rushing toward the camera.
+  const K = 0.5;
+  // Flat pages are slightly bowed: their outer top and bottom edges rise, like real paper.
+  const flat = 1 - Math.abs(lift);
   for (let i = 0; i < pos.length; i += 3) {
     const x0 = base[i];
     const y0 = base[i + 1];
     const s = x0 / PW;
     const a = alpha - lift * 0.32 * s * (0.55 + 0.45 * s);
     const cup = 0.018 * lift * (1 - (y0 / (PH / 2)) ** 2) * s;
+    const bow = 0.02 * flat * s * (2 * y0 / PH) ** 2;
     pos[i] = x0 * Math.cos(a);
     pos[i + 1] = y0;
-    pos[i + 2] = x0 * Math.sin(a) + cup;
+    pos[i + 2] = x0 * Math.sin(a) * K + cup + bow;
   }
 }
 
@@ -147,12 +154,21 @@ function BookBody({ id }: { id: BookId }) {
 
     const geos: THREE.BufferGeometry[] = [boardGeo, backGeo, spineGeo, ...sheets.map((s) => s.geo)];
     const mats: THREE.Material[] = [boardMat, coverMat, endMat, paperMat, spineMat];
+    // Fore-edge: the stacked page block visible at the outer edge, as in a real book.
+    const foreGeo = new THREE.BoxGeometry(0.012, PH - 0.03, coverZ);
+    const foreMat = new THREE.MeshStandardMaterial({ color: '#e7d7b2', roughness: 0.9 });
+    const fore = new THREE.Mesh(foreGeo, foreMat);
+    fore.position.set(PW + 0.006, 0, coverZ / 2);
+    fore.castShadow = true;
+    fore.receiveShadow = true;
     const leftBoard = new THREE.Mesh(backGeo, [boardMat, boardMat, boardMat, boardMat, endMat, boardMat]);
     leftBoard.position.set(-PW / 2, 0, -BOARD_T / 2);
     leftBoard.visible = false;
     leftBoard.castShadow = true;
     leftBoard.receiveShadow = true;
-    return { coverBox, back, leftBoard, spine, sheets, geos, mats };
+    geos.push(foreGeo);
+    mats.push(foreMat);
+    return { coverBox, back, leftBoard, fore, spine, sheets, geos, mats };
   }, [id, M, coverZ, meta.title, meta.blurb, shelf.color, shelf.num, shelf.sub]);
 
   // Free the GPU buffers when the book is closed.
@@ -212,6 +228,7 @@ function BookBody({ id }: { id: BookId }) {
 
   /** Position the book between the shelf (p = 0) and the reading pose (p = 1), with cover openness o. */
   const applyPose = (p: number, o: number) => {
+    bookRig.p = p;
     const g = root.current;
     if (!g) return;
     const start = new THREE.Vector3(shelf.x - coverZ / 2, shelf.y, shelf.z + PW / 2);
@@ -296,6 +313,7 @@ function BookBody({ id }: { id: BookId }) {
       </group>
       <primitive object={assets.back} />
       <primitive object={assets.leftBoard} />
+      <primitive object={assets.fore} />
       <primitive object={assets.spine} />
       {assets.sheets.map((s, i) => (
         <primitive key={i} object={s.mesh} />
