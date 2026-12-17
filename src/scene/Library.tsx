@@ -536,18 +536,29 @@ export function Lamp() {
   const haloRef = useRef<THREE.Sprite>(null!);
   const spot = useRef<THREE.SpotLight>(null!);
   const point = useRef<THREE.PointLight>(null!);
+  const fill = useRef<THREE.PointLight>(null!);
   const cord = useRef<THREE.Group>(null!);
   const target = useMemo(() => new THREE.Object3D(), []);
   const lit = useRef(1);
+  const prevOn = useRef(true);
+  const warm = useRef(0);
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const st = useLibrary.getState();
     const dayT = st.night ? 0 : 1;
     const dim = 1 - dayT * 0.75;
+    // Switching on starts a short warm-up flicker, like a bulb heating up.
+    if (st.lampOn && !prevOn.current) warm.current = 0.9;
+    prevOn.current = st.lampOn;
+    warm.current = Math.max(0, warm.current - dt);
+    const flick = warm.current > 0
+      ? 0.55 + 0.45 * Math.abs(Math.sin(state.clock.elapsedTime * 38)) * (warm.current / 0.9)
+      : 1;
     lit.current += ((st.lampOn ? 1 : 0) - lit.current) * (1 - Math.exp(-14 * Math.min(dt, 0.05)));
-    const L = lit.current * dim;
+    const L = lit.current * dim * flick;
     if (spot.current) spot.current.intensity = 120 * L;
     if (point.current) point.current.intensity = 6 * L;
+    if (fill.current) fill.current.intensity = 12 * L;
     if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.22 * L;
     innerMat.color.copy(LAMP_INNER).multiplyScalar(0.12 + 0.88 * lit.current);
     bulbMat.color.copy(LAMP_BULB).multiplyScalar(0.12 + 0.88 * lit.current);
@@ -614,6 +625,8 @@ export function Lamp() {
         </group>
       </group>
       <primitive object={target} position={[0, 2.1, 0]} />
+      {/* Warm fill from the front-top, so the lower bay and its spines catch the lamp light too */}
+      <pointLight ref={fill} position={[0, 3.2, 2.4]} color="#ffb870" intensity={12} distance={12} decay={1.5} />
       <spotLight
         ref={spot}
         position={[0, 5.0, 1.2]}
