@@ -73,10 +73,33 @@ function bendSheet(pos: Float32Array, base: Float32Array, alpha: number) {
     const a = alpha - lift * 0.32 * s * (0.55 + 0.45 * s);
     const cup = 0.018 * lift * (1 - (y0 / (PH / 2)) ** 2) * s;
     const bow = 0.02 * flat * s * (2 * y0 / PH) ** 2;
+    // Like the reference book: the page block is tallest at the spine and its top and
+    // bottom edges curve down toward the outer edge.
+    const shrink = 1 - 0.09 * flat * s * s;
     pos[i] = x0 * Math.cos(a);
-    pos[i + 1] = y0;
+    pos[i + 1] = y0 * shrink;
     pos[i + 2] = x0 * Math.sin(a) * K + cup + bow;
   }
+}
+
+let foreTex: THREE.CanvasTexture | null = null;
+/** Fine striations for the stacked page edge, shared by every book. */
+function foreStripeTexture(): THREE.CanvasTexture {
+  if (foreTex) return foreTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 4;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f1e4c2';
+  g.fillRect(0, 0, 64, 4);
+  for (let x = 0; x < 64; x += 4) {
+    g.fillStyle = '#b89a62';
+    g.fillRect(x, 0, 1, 4);
+  }
+  foreTex = new THREE.CanvasTexture(c);
+  foreTex.colorSpace = THREE.SRGBColorSpace;
+  foreTex.wrapS = foreTex.wrapT = THREE.RepeatWrapping;
+  return foreTex;
 }
 
 function BookBody({ id }: { id: BookId }) {
@@ -155,8 +178,8 @@ function BookBody({ id }: { id: BookId }) {
     const geos: THREE.BufferGeometry[] = [boardGeo, backGeo, spineGeo, ...sheets.map((s) => s.geo)];
     const mats: THREE.Material[] = [boardMat, coverMat, endMat, paperMat, spineMat];
     // Fore-edge: the stacked page block visible at the outer edge, as in a real book.
-    const foreGeo = new THREE.BoxGeometry(0.012, PH - 0.03, coverZ);
-    const foreMat = new THREE.MeshStandardMaterial({ color: '#e7d7b2', roughness: 0.9 });
+    const foreGeo = new THREE.BoxGeometry(0.012, PH * 0.9, coverZ);
+    const foreMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: foreStripeTexture(), roughness: 0.9 });
     const fore = new THREE.Mesh(foreGeo, foreMat);
     fore.position.set(PW + 0.006, 0, coverZ / 2);
     fore.castShadow = true;
