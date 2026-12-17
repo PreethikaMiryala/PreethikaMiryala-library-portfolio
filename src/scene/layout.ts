@@ -69,6 +69,8 @@ export function idOfKey(key: string): BookId {
 
 /** Vintage dummy books: unlabelled, muted leather and cloth. No handlers, so they never open. */
 const DUMMY_COLORS = ['#5a3b28', '#2e3a4a', '#3f4a33', '#6b2f2a', '#4a3322', '#3a3328', '#564a3a'];
+/** Vintage titles for the dummy spines, so the lower bay reads as a real library. */
+const DUMMY_TITLES = ['Almanac', 'Ledger', 'Folio', 'Atlas', 'Lexicon', 'Chronicle', 'Compendium', 'Ephemera', 'Codex', 'Herbal'];
 
 /** Small seeded RNG so the shelf looks identical on every visit. */
 function rng(seed: number) {
@@ -77,6 +79,13 @@ function rng(seed: number) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
+}
+
+/** Stable string hash, so each dummy spine gets a varied title without touching the layout RNG. */
+function titleHash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h;
 }
 
 /** Fill a bay of one row with unlabelled dummy books, left to right, up to `limitX`. */
@@ -102,7 +111,7 @@ function dummyBay(level: number, bay: number, rand: () => number, limitX?: numbe
       d: BOOK_DEPTH - 0.04,
       color: DUMMY_COLORS[Math.floor(rand() * DUMMY_COLORS.length)],
       accent: '#c9b48a',
-      title: '',
+      title: DUMMY_TITLES[titleHash(`${level}-${bay}-${n}`) % DUMMY_TITLES.length],
     });
     x += t + 0.006;
   }

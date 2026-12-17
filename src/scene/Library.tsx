@@ -68,8 +68,50 @@ export function Room() {
       </mesh>
 
       <Window />
+      <SunPatch position={[3.75, 3.3, -1.16]} />
       <PhotoFrame position={[4.6, 3.1, -1.16]} />
     </group>
+  );
+}
+
+/** Soft four-pane patch of light thrown onto the wall by the window; warm by day, pale blue by night. */
+let sunPatchTex: THREE.CanvasTexture | null = null;
+function sunPatchTexture() {
+  if (sunPatchTex) return sunPatchTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 320;
+  const g = c.getContext('2d')!;
+  g.filter = 'blur(7px)';
+  g.fillStyle = '#ffffff';
+  const pane = (x: number, y: number, w: number, h: number) => g.fillRect(x, y, w, h);
+  pane(40, 30, 84, 120);
+  pane(132, 30, 84, 120);
+  pane(40, 168, 84, 120);
+  pane(132, 168, 84, 120);
+  sunPatchTex = new THREE.CanvasTexture(c);
+  sunPatchTex.colorSpace = THREE.SRGBColorSpace;
+  return sunPatchTex;
+}
+
+function SunPatch({ position }: { position: [number, number, number] }) {
+  const tex = useMemo(() => sunPatchTexture(), []);
+  const mat = useRef<THREE.MeshBasicMaterial>(null!);
+  const day = useMemo(() => new THREE.Color('#ffd7a0'), []);
+  const moon = useMemo(() => new THREE.Color('#9fb4ff'), []);
+
+  useFrame(() => {
+    const dayT = useLibrary.getState().night ? 0 : 1;
+    if (!mat.current) return;
+    mat.current.color.copy(moon).lerp(day, dayT);
+    mat.current.opacity += ((dayT ? 0.42 : 0.1) - mat.current.opacity) * 0.08;
+  });
+
+  return (
+    <mesh position={position} rotation={[0, 0, -0.06]}>
+      <planeGeometry args={[1.25, 1.6]} />
+      <meshBasicMaterial ref={mat} map={tex} transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+    </mesh>
   );
 }
 
