@@ -49,9 +49,12 @@ export function BookOverlay({ id }: { id: BookId }) {
 
   const aspect = vp.w / vp.h;
   const ppu = pixelsPerUnit(vp.h, readingDistance(aspect));
-  const spreadW = 2 * BOOK.PW * ppu;
-  const spreadH = BOOK.PH * ppu;
   const narrow = aspect < 1;
+  // Desktop: the spread matches the 3D book. Phones: one page that fits the screen.
+  const pageW = Math.min(vp.w * 0.9, 520);
+  const pageH = Math.min(vp.h * 0.86, (pageW * BOOK.PH) / BOOK.PW);
+  const spreadW = narrow ? pageW : 2 * BOOK.PW * ppu;
+  const spreadH = narrow ? pageH : BOOK.PH * ppu;
 
   const sp = spreads[spread];
   const canPrev = spread > 0;

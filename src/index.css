@@ -1508,6 +1508,29 @@ canvas {
   height: 100%;
   overflow: hidden;
 }
+/* Opaque book body behind the text: brown cover that extends past the pages, so the
+   3D book behind is hidden except for its turning pages. */
+.bookdom__spread {
+  isolation: isolate;
+}
+.bookdom__spread::before {
+  content: '';
+  position: absolute;
+  inset: -7% -4% -8% -4%;
+  z-index: -2;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #7a4420 0%, #5a2f14 100%);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45);
+}
+.bookdom__side.book__page {
+  background: linear-gradient(180deg, #f6e7c2 0%, #ecd29c 100%);
+}
+.bookdom__spread--narrow .bookdom__side {
+  width: 100%;
+}
+.bookdom__spread--narrow::before {
+  inset: -3% -4% -4% -4%;
+}
 /* Curved page silhouette, as in the reference: tallest at the spine, the outer
    corners pulled in top and bottom. The 3D pages underneath follow the same shape. */
 .bookdom__side--left {
