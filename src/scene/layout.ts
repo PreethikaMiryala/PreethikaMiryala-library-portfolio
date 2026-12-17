@@ -69,7 +69,7 @@ export function idOfKey(key: string): BookId {
 }
 
 /** Vintage dummy books: unlabelled, muted leather and cloth. No handlers, so they never open. */
-const DUMMY_COLORS = ['#5a3b28', '#2e3a4a', '#3f4a33', '#6b2f2a', '#4a3322', '#3a3328', '#564a3a'];
+const DUMMY_COLORS = ['#A9B39A', '#F5EDE0', '#EFC9BE', '#A68271', '#DCC6A8', '#D9A9A3', '#6F7D63'];
 /** Vintage titles for the dummy spines, so the lower bay reads as a real library. */
 const DUMMY_TITLES = ['Almanac', 'Ledger', 'Folio', 'Atlas', 'Lexicon', 'Chronicle', 'Compendium', 'Ephemera', 'Codex', 'Herbal'];
 

@@ -145,6 +145,7 @@ export default function App() {
           <LibraryScene lite={lite} />
         </Suspense>
       )}
+      {showScene && <div className="scene-veil" aria-hidden="true" />}
       {showScene && (
         <GlowCursor
           className="app-glow"

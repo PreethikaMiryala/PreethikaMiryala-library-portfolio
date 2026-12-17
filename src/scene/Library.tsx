@@ -55,16 +55,16 @@ export function Room() {
       {/* Back wall: plaster above, panelled wainscot below */}
       <mesh position={[0, 5, -1.2]} receiveShadow>
         <planeGeometry args={[30, 10]} />
-        <meshStandardMaterial ref={wallMat} map={plaster} color="#d9c4a6" roughness={0.95} />
+        <meshStandardMaterial ref={wallMat} map={plaster} color="#ffffff" roughness={0.95} />
       </mesh>
       <mesh position={[0, 0.85, -1.19]} receiveShadow>
         <planeGeometry args={[30, 1.7]} />
-        <meshStandardMaterial map={wall} color="#c8b194" roughness={0.85} />
+        <meshStandardMaterial map={wall} color="#ffffff" roughness={0.85} />
       </mesh>
       {/* Wainscot cap rail */}
       <mesh position={[0, 1.72, -1.15]} castShadow receiveShadow>
         <boxGeometry args={[30, 0.08, 0.06]} />
-        <meshStandardMaterial color="#1f1712" roughness={0.5} />
+        <meshStandardMaterial color="#f3ebdc" roughness={0.5} />
       </mesh>
 
       <Window />

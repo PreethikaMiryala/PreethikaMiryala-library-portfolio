@@ -33,7 +33,7 @@ function rng(seed: number) {
 /** Dark walnut wood with long grain lines. */
 export function walnutTexture(repeatX = 1, repeatY = 1) {
   const tex = canvasTexture('walnut', 512, 512, (ctx) => {
-    ctx.fillStyle = '#4a2f1f';
+    ctx.fillStyle = '#d9b99a';
     ctx.fillRect(0, 0, 512, 512);
     const r = rng(7);
     for (let i = 0; i < 180; i++) {
@@ -41,7 +41,7 @@ export function walnutTexture(repeatX = 1, repeatY = 1) {
       const amp = 2 + r() * 6;
       const freq = 0.005 + r() * 0.01;
       const phase = r() * 6.28;
-      const shade = r() > 0.5 ? 'rgba(20,11,6,0.35)' : 'rgba(130,86,55,0.22)';
+      const shade = r() > 0.5 ? 'rgba(150,100,70,0.28)' : 'rgba(255,240,220,0.3)';
       ctx.strokeStyle = shade;
       ctx.lineWidth = 0.6 + r() * 1.8;
       ctx.beginPath();
@@ -68,11 +68,11 @@ export function walnutTexture(repeatX = 1, repeatY = 1) {
 /** Dark wall panelling (wainscot) texture. */
 export function wallTexture() {
   return canvasTexture('wall', 512, 512, (ctx) => {
-    ctx.fillStyle = '#2a2320';
+    ctx.fillStyle = '#bcc4a9';
     ctx.fillRect(0, 0, 512, 512);
     const r = rng(21);
     for (let i = 0; i < 90; i++) {
-      ctx.strokeStyle = `rgba(${r() > 0.5 ? '0,0,0' : '120,95,70'},${0.08 + r() * 0.1})`;
+      ctx.strokeStyle = `rgba(${r() > 0.5 ? '90,100,75' : '245,238,225'},${0.08 + r() * 0.1})`;
       ctx.lineWidth = 1 + r() * 2;
       const y = r() * 512;
       ctx.beginPath();
@@ -86,12 +86,12 @@ export function wallTexture() {
 /** Warm plaster wall above the wainscot. */
 export function plasterTexture() {
   return canvasTexture('plaster', 512, 512, (ctx) => {
-    ctx.fillStyle = '#4a3b30';
+    ctx.fillStyle = '#e4e6d6';
     ctx.fillRect(0, 0, 512, 512);
     const r = rng(33);
     for (let i = 0; i < 2600; i++) {
-      const v = 60 + Math.floor(r() * 40);
-      ctx.fillStyle = `rgba(${v + 20},${v},${v - 12},0.08)`;
+      const v = 200 + Math.floor(r() * 40);
+      ctx.fillStyle = `rgba(${v},${v},${v - 10},0.08)`;
       ctx.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 3);
     }
   });
@@ -100,13 +100,13 @@ export function plasterTexture() {
 /** Dark floorboards. */
 export function floorTexture() {
   return canvasTexture('floor', 512, 512, (ctx) => {
-    ctx.fillStyle = '#2b1b12';
+    ctx.fillStyle = '#d6c4ae';
     ctx.fillRect(0, 0, 512, 512);
     const planks = 8;
     const h = 512 / planks;
     const r = rng(9);
     for (let p = 0; p < planks; p++) {
-      ctx.fillStyle = `hsl(${22 + r() * 6}, ${35 + r() * 10}%, ${10 + r() * 6}%)`;
+      ctx.fillStyle = `hsl(${26 + r() * 6}, ${24 + r() * 8}%, ${66 + r() * 6}%)`;
       ctx.fillRect(0, p * h, 512, h);
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
       ctx.lineWidth = 2;

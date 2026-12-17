@@ -13,7 +13,7 @@ import { useLibrary } from '../store';
 const CLOCK_POS: [number, number, number] = [1.7, 4.83, 1.25];
 const CLOCK_LOOK: [number, number, number] = [1.7, 4.83, -0.1];
 
-const NIGHT_AMBIENT = new THREE.Color('#4d3626');
+const NIGHT_AMBIENT = new THREE.Color('#d8cdb8');
 const DAY_AMBIENT = new THREE.Color('#e9dcc2');
 const NIGHT_MOON = new THREE.Color('#9fb4ff');
 const MOON_FILL = new THREE.Color('#7d8fb0');
@@ -123,7 +123,7 @@ function Lights() {
     if (amb.current) {
       // With the lamp off, the room is lit by a soft moonlight fill instead.
       const off = 1 - litT.current;
-      amb.current.intensity = THREE.MathUtils.lerp(0.5, 0.66, t) + off * 0.6;
+      amb.current.intensity = THREE.MathUtils.lerp(0.36, 0.5, t) + off * 0.5;
       amb.current.color.lerpColors(NIGHT_AMBIENT, DAY_AMBIENT, t).lerp(MOON_FILL, off * 0.85 * (1 - t));
     }
     if (win.current) {
@@ -134,7 +134,7 @@ function Lights() {
 
   return (
     <>
-      <ambientLight ref={amb} intensity={0.5} color={NIGHT_AMBIENT} />
+      <ambientLight ref={amb} intensity={0.36} color={NIGHT_AMBIENT} />
       {/* Light entering through the window, from behind the back wall */}
       <directionalLight ref={win} position={[-4.6, 3.2, -7]} target={winTarget} intensity={0.18} color={NIGHT_MOON} />
       <primitive object={winTarget} />
@@ -152,11 +152,11 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       shadows
       dpr={lite ? [1, 1] : [1, 2]}
       camera={{ fov: 40, position: [0.6, 2.4, 9], near: 0.1, far: 60 }}
-      gl={{ antialias: !lite, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}
+      gl={{ antialias: !lite, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
       style={{ position: 'fixed', inset: 0 }}
     >
-      <color attach="background" args={['#120d0a']} />
-      <fog attach="fog" args={['#120d0a', 12, 26]} />
+      <color attach="background" args={['#2a2e26']} />
+      <fog attach="fog" args={['#2a2e26', 12, 26]} />
       <Lights />
       <Room />
       <Shelf />
