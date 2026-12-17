@@ -330,7 +330,7 @@ function PhotoFrame({ position }: { position: [number, number, number] }) {
 /* ─────────────────────────────── Shelf ────────────────────────────── */
 
 export function Shelf() {
-  const wood = useWood(2, 3, '#ffffff');
+  const wood = useWood(2, 3, '#8c6349');
   const boardH = SHELF.boardT;
   const width = SHELF.xMax - SHELF.xMin;
   const depth = SHELF.zFront - SHELF.zBack;
