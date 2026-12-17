@@ -281,7 +281,12 @@ function BookBody({ id }: { id: BookId }) {
     hinge.current.rotation.y = -o * Math.PI;
     // The front cover sweeps from the front of the page block to beneath it, so when
     // the book is open the cover no longer hides the left pages.
-    hinge.current.position.z = coverZ + (-coverZ - BOARD_T - 0.001) * o;
+    // The cover swings in front of the pages and only drops beneath them in the last part
+    // of the arc, so it never cuts through the page block. Opening and closing use the
+    // same curve, so the close is the open motion played back.
+    const t = clamp01((o - 0.55) / 0.45);
+    const drop = t * t * (3 - 2 * t);
+    hinge.current.position.z = coverZ + (-coverZ - BOARD_T - 0.001) * drop;
   };
 
   useFrame((_, dt) => {
