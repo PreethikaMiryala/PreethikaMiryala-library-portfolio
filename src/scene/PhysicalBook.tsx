@@ -285,6 +285,8 @@ function BookBody({ id }: { id: BookId }) {
 
   useFrame((_, dt) => {
     const st = useLibrary.getState();
+    // While a book is open the reader draws the pages, so the 3D book is hidden.
+    if (root.current) root.current.visible = st.bookPhase !== 'open';
     const my = state.current;
     const speed = st.reducedMotion ? 40 : 1;
     const step = Math.min(dt, 1 / 30) * speed;
