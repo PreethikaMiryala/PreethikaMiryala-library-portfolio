@@ -6,6 +6,7 @@ import { Reader } from './reader/Reader';
 import { SHELF_KEYS, SHELF_SPINES, idOfKey } from './scene/layout';
 import { BOOK, pixelsPerUnit, readingDistance } from './scene/bookPose';
 import { BookOverlay } from './reader/BookOverlay';
+import GlowCursor from './ui/GlowCursor';
 import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
 
 // The 3D scene (Three.js, R3F, post-processing) is split out and loaded on demand.
@@ -141,6 +142,20 @@ export default function App() {
         <Suspense fallback={null}>
           <LibraryScene lite={lite} />
         </Suspense>
+      )}
+      {showScene && (
+        <GlowCursor
+          className="app-glow"
+          color="#e2b46a"
+          intensity={1.1}
+          trailWidth={3}
+          linger={1.2}
+          glow={1.1}
+          clickBurst
+          theme="dark"
+          quality="medium"
+          enabled={!active}
+        />
       )}
 
       {/* Tall, warm vignette behind the DOM layer so text stays readable */}
