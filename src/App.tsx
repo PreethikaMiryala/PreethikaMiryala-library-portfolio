@@ -133,6 +133,8 @@ export default function App() {
   }, [indexOpen, openBook]);
 
   const showScene = webgl === true && fontsReady;
+  // Phones get a lighter trail so it does not wash over the shelf.
+  const glowNarrow = window.matchMedia('(max-width: 760px)').matches;
   const libraryVisible = mode === 'library' || mode === 'focus';
   const fallback = webgl === false;
 
@@ -147,10 +149,10 @@ export default function App() {
         <GlowCursor
           className="app-glow"
           color="#e2b46a"
-          intensity={1.1}
-          trailWidth={3}
-          linger={1.2}
-          glow={1.1}
+          intensity={glowNarrow ? 0.4 : 1.1}
+          trailWidth={glowNarrow ? 2 : 3}
+          linger={glowNarrow ? 0.8 : 1.2}
+          glow={glowNarrow ? 0.5 : 1.1}
           clickBurst
           theme="dark"
           quality="medium"
