@@ -383,7 +383,7 @@ export function Shelf() {
 function Objects() {
   const wood = useWood(1, 1, '#5a3a26');
   const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 0.85, roughness: 0.3 }), []);
-  const cardboard = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b89a6e', roughness: 0.95 }), []);
+  const cardboard = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dcbc8e', roughness: 0.9 }), []);
   const cream = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.9 }), []);
   const ceramic = useMemo(() => new THREE.MeshStandardMaterial({ color: '#23302b', roughness: 0.25, metalness: 0.05 }), []);
   const leaf = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2f4a36', roughness: 0.8 }), []);
@@ -614,7 +614,8 @@ const LAMP_INNER = new THREE.Color('#ffcf8a');
 const LAMP_BULB = new THREE.Color('#fff1cf');
 
 export function Lamp() {
-  const shadeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.5, side: THREE.DoubleSide }), []);
+  const shadeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.42, side: THREE.DoubleSide }), []);
+  const collarMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#9a7a50', metalness: 0.7, roughness: 0.35 }), []);
   const innerMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf8a', side: THREE.BackSide, toneMapped: false }), []);
   const bulbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff1cf', toneMapped: false }), []);
   const cordMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8dfcc', roughness: 0.8 }), []);
@@ -665,8 +666,17 @@ export function Lamp() {
       {/* Cable */}
       <mesh position={[0, 7.4, 1.2]}>
         <cylinderGeometry args={[0.012, 0.012, 4.2, 6]} />
-        <meshStandardMaterial color="#120d0a" />
+        <meshStandardMaterial color="#4a443d" roughness={0.9} />
       </mesh>
+      {/* Brass fitting where the cord meets the shade, as in the reference pendant */}
+      <group position={[0, 5.56, 1.2]}>
+        <mesh material={collarMat}>
+          <cylinderGeometry args={[0.06, 0.08, 0.14, 20]} />
+        </mesh>
+        <mesh position={[0, 0.1, 0]} material={collarMat}>
+          <cylinderGeometry args={[0.035, 0.035, 0.06, 16]} />
+        </mesh>
+      </group>
       {/* Shade: wide at the bottom, narrow at the top */}
       <group position={[0, 5.2, 1.2]}>
         <mesh material={shadeMat} castShadow>
