@@ -664,12 +664,12 @@ export function Lamp() {
   return (
     <group>
       {/* Cable */}
-      <mesh position={[0, 7.4, 1.2]}>
-        <cylinderGeometry args={[0.012, 0.012, 4.2, 6]} />
+      <mesh position={[0, 7.2, 1.2]}>
+        <cylinderGeometry args={[0.012, 0.012, 4.6, 6]} />
         <meshStandardMaterial color="#4a443d" roughness={0.9} />
       </mesh>
       {/* Brass fitting where the cord meets the shade, as in the reference pendant */}
-      <group position={[0, 5.56, 1.2]}>
+      <group position={[0, 4.86, 1.2]}>
         <mesh material={collarMat}>
           <cylinderGeometry args={[0.06, 0.08, 0.14, 20]} />
         </mesh>
@@ -678,7 +678,7 @@ export function Lamp() {
         </mesh>
       </group>
       {/* Shade: wide at the bottom, narrow at the top */}
-      <group position={[0, 5.2, 1.2]}>
+      <group position={[0, 4.5, 1.2]}>
         <mesh material={shadeMat} castShadow>
           <cylinderGeometry args={[0.26, 0.74, 0.62, 64, 1, true]} />
         </mesh>
@@ -726,7 +726,7 @@ export function Lamp() {
       <pointLight ref={fill} position={[0, 3.2, 2.4]} color="#ffb870" intensity={12} distance={12} decay={1.5} />
       <spotLight
         ref={spot}
-        position={[0, 5.0, 1.2]}
+        position={[0, 4.5, 1.2]}
         target={target}
         angle={0.95}
         penumbra={0.9}

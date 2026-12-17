@@ -153,15 +153,11 @@ export function buildLayout(): PlacedBook[] {
   const [lo, hi] = BAYS[0];
   const w = SHELF_SPINES.length * (FEATURE_THICKNESS + 0.01);
   const startX = (lo + hi) / 2 - w / 2;
-  const endX = startX + w;
   return [
-    // Lower row: dummies across both bays, stopping short of the box on the right
-    ...dummyRange(0, 'a', BAYS[0][0] + 0.03, BAYS[0][1] - 0.02, rand),
-    ...dummyRange(0, 'b', BAYS[1][0] + 0.03, 2.2, rand),
-    // Upper row: dummies fill the gaps either side of the seven feature books
-    ...dummyRange(1, 'L', BAYS[0][0] + 0.03, startX - 0.03, rand),
-    ...dummyRange(1, 'R', endX + 0.03, BAYS[0][1] - 0.02, rand),
-    ...dummyRange(1, 'M', BAYS[1][0] + 0.03, 2.05, rand),
+    // Lower row: a sparse run of dummies on the left, leaving room around the box
+    ...dummyRange(0, 'a', BAYS[0][0] + 0.03, -1.1, rand),
+    // Upper row: a few dummies just left of the feature books, so they stand out
+    ...dummyRange(1, 'L', startX - 0.5, startX - 0.03, rand),
     ...functionalRow(),
   ];
 }
