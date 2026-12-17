@@ -190,9 +190,19 @@ function BookBody({ id }: { id: BookId }) {
     // Endpaper plate on the left board, the size of the page block, so the board only
     // shows as a brown frame around the pages.
     const endPlateMat = new THREE.MeshStandardMaterial({ map: endpaperTexture('#d9c7a0'), roughness: 0.9 });
-    const endPlateGeo = new THREE.PlaneGeometry(PW, PH);
+    // Bend the plate like the page block: tallest at the spine (x = 0 in world space),
+    // narrowing toward the outer edge.
+    const endPlateGeo = new THREE.PlaneGeometry(PW, PH, 24, 2);
+    {
+      const ep = endPlateGeo.attributes.position;
+      for (let i = 0; i < ep.count; i++) {
+        const u = (ep.getX(i) + PW / 2) / PW; // 0 at the outer edge, 1 at the spine
+        ep.setY(i, ep.getY(i) * (1 - 0.09 * (1 - u) * (1 - u)));
+      }
+      ep.needsUpdate = true;
+    }
     const endPlate = new THREE.Mesh(endPlateGeo, endPlateMat);
-    endPlate.position.set(PW / 2, 0, BOARD_T / 2 + 0.001);
+    endPlate.position.set(0, 0, BOARD_T / 2 + 0.001);
     leftBoard.add(endPlate);
     leftBoard.castShadow = true;
     leftBoard.receiveShadow = true;
