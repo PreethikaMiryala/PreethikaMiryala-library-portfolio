@@ -234,6 +234,7 @@ function BookBody({ id }: { id: BookId }) {
     lastPhase: '' as string,
     cur: useLibrary.getState().spread,
     turn: null as null | { idx: number; dir: 1 | -1; t: number },
+    openSince: 0,
     init: false,
   });
 
@@ -285,8 +286,17 @@ function BookBody({ id }: { id: BookId }) {
 
   useFrame((_, dt) => {
     const st = useLibrary.getState();
-    // While a book is open the reader draws the pages, so the 3D book is hidden.
-    if (root.current) root.current.visible = st.bookPhase !== 'open';
+    // The reader fades in over the 3D book. Once it is opaque the 3D book is hidden;
+    // on close the 3D book is shown again at once so it can play its return.
+    const now = performance.now();
+    if (st.bookPhase === 'open') {
+      if (!state.current.openSince) state.current.openSince = now;
+    } else {
+      state.current.openSince = 0;
+    }
+    if (root.current) {
+      root.current.visible = !(st.bookPhase === 'open' && state.current.openSince && now - state.current.openSince > 480);
+    }
     const my = state.current;
     const speed = st.reducedMotion ? 40 : 1;
     const step = Math.min(dt, 1 / 30) * speed;

@@ -125,8 +125,8 @@ export function BookOverlay({ id }: { id: BookId }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Nothing is shown until the cover has finished opening, so there is no blank flash.
-  if (phase !== 'open') return null;
+  // The reader fades in once the cover has opened, and fades out as the 3D book closes.
+  if (phase !== 'open' && phase !== 'closing') return null;
 
   const goToPageIndex = (index: number) => {
     if (narrow) setPageIndex(index);
@@ -188,7 +188,7 @@ export function BookOverlay({ id }: { id: BookId }) {
 
   return (
     <div className="bookdom" role="dialog" aria-modal="true" aria-label={`${meta.title} book`}>
-      <div className={`bk ${narrow ? 'bk--narrow' : ''}`} onPointerUp={onTap}>
+      <div className={`bk ${narrow ? 'bk--narrow' : ''} ${phase === 'closing' ? 'bk--out' : 'bk--in'}`} onPointerUp={onTap}>
         <div className="bk__cover" aria-hidden="true" />
         <div className="bk__stage">{body}</div>
         {canPrev && (
