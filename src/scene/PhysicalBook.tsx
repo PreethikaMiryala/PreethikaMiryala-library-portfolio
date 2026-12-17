@@ -187,10 +187,19 @@ function BookBody({ id }: { id: BookId }) {
     const leftBoard = new THREE.Mesh(backGeo, [boardMat, boardMat, boardMat, boardMat, endMat, boardMat]);
     leftBoard.position.set(-PW / 2, 0, -BOARD_T / 2);
     leftBoard.visible = false;
+    // Endpaper plate on the left board, the size of the page block, so the board only
+    // shows as a brown frame around the pages.
+    const endPlateMat = new THREE.MeshStandardMaterial({ map: endpaperTexture('#d9c7a0'), roughness: 0.9 });
+    const endPlateGeo = new THREE.PlaneGeometry(PW, PH);
+    const endPlate = new THREE.Mesh(endPlateGeo, endPlateMat);
+    endPlate.position.set(PW / 2, 0, BOARD_T / 2 + 0.001);
+    leftBoard.add(endPlate);
     leftBoard.castShadow = true;
     leftBoard.receiveShadow = true;
     geos.push(foreGeo);
     mats.push(foreMat);
+    geos.push(endPlateGeo);
+    mats.push(endPlateMat);
     return { coverBox, back, leftBoard, fore, spine, sheets, geos, mats };
   }, [id, M, coverZ, meta.title, meta.blurb, shelf.color, shelf.num, shelf.sub]);
 
@@ -259,6 +268,9 @@ function BookBody({ id }: { id: BookId }) {
     g.position.lerpVectors(start, end, p);
     g.rotation.set(-0.14 * Math.sin(Math.PI * p), lerp(Math.PI / 2, 0, p), 0);
     hinge.current.rotation.y = -o * Math.PI;
+    // The front cover sweeps from the front of the page block to beneath it, so when
+    // the book is open the cover no longer hides the left pages.
+    hinge.current.position.z = coverZ + (-coverZ - BOARD_T - 0.001) * o;
   };
 
   useFrame((_, dt) => {
