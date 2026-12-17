@@ -17,21 +17,25 @@ const SHEET_T = 0.0045;
 const FILLER = 16;
 /** How far the boards overhang the pages. */
 const OVER = 0.025;
-const BOARD_T = 0.012;
+const BOARD_T = 0.02;
 const BASE_Z = 0.002;
 const TURN_SECONDS = 1.1;
-const OPEN_PULL = 1.0;
-const OPEN_COVER_START = 0.9;
-const OPEN_COVER_SECONDS = 1.3;
-const OPEN_END = 2.2;
-const CLOSE_COVER_SECONDS = 1.2;
-const CLOSE_PULL_START = 1.0;
-const CLOSE_PULL_SECONDS = 1.0;
-const CLOSE_END = 2.0;
+// Phase 1 pulls the closed book out to the centre; phase 2 opens the front cover.
+// The cover only starts once the pull has finished, so no inner page shows early.
+const OPEN_PULL = 0.45;
+const OPEN_COVER_START = 0.45;
+const OPEN_COVER_SECONDS = 0.45;
+const OPEN_END = 0.9;
+const CLOSE_COVER_SECONDS = 0.45;
+const CLOSE_PULL_START = 0.45;
+const CLOSE_PULL_SECONDS = 0.45;
+const CLOSE_END = 0.9;
 
 const SHELF_BOOKS = buildLayout();
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** Smooth deceleration for the pull-out, close to cubic-bezier(0.22, 1, 0.36, 1). */
+const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -84,7 +88,8 @@ function BookBody({ id }: { id: BookId }) {
     const boardColor = new THREE.Color(color).multiplyScalar(0.82);
     const boardMat = new THREE.MeshPhysicalMaterial({ color: boardColor, roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.5 });
     const coverMat = new THREE.MeshPhysicalMaterial({
-      map: coverArtTexture(id, color, meta.title, meta.blurb.split(' ').slice(0, 3).join(' ')),
+      // Hardcover in the book's own leather colour, not the pale spine colour.
+      map: coverArtTexture(id, meta.color, meta.title, meta.blurb.split(' ').slice(0, 3).join(' ')),
       roughness: 0.6,
       clearcoat: 0.2,
       clearcoatRoughness: 0.45,
@@ -112,9 +117,11 @@ function BookBody({ id }: { id: BookId }) {
     coverBox.castShadow = true;
     coverBox.receiveShadow = true;
 
-    const backGeo = new THREE.BoxGeometry(PW * 2 + OVER * 2, PH + OVER * 2, BOARD_T);
+    // The back board covers the right side only while closed. The left board appears
+    // when the book opens (see the frame loop), so no extra page shows during the pull.
+    const backGeo = new THREE.BoxGeometry(PW + OVER * 2, PH + OVER * 2, BOARD_T);
     const back = new THREE.Mesh(backGeo, [boardMat, boardMat, boardMat, boardMat, endMat, boardMat]);
-    back.position.set(0, 0, -BOARD_T / 2);
+    back.position.set(PW / 2, 0, -BOARD_T / 2);
     back.castShadow = true;
     back.receiveShadow = true;
 
@@ -140,7 +147,12 @@ function BookBody({ id }: { id: BookId }) {
 
     const geos: THREE.BufferGeometry[] = [boardGeo, backGeo, spineGeo, ...sheets.map((s) => s.geo)];
     const mats: THREE.Material[] = [boardMat, coverMat, endMat, paperMat, spineMat];
-    return { coverBox, back, spine, sheets, geos, mats };
+    const leftBoard = new THREE.Mesh(backGeo, [boardMat, boardMat, boardMat, boardMat, endMat, boardMat]);
+    leftBoard.position.set(-PW / 2, 0, -BOARD_T / 2);
+    leftBoard.visible = false;
+    leftBoard.castShadow = true;
+    leftBoard.receiveShadow = true;
+    return { coverBox, back, leftBoard, spine, sheets, geos, mats };
   }, [id, M, coverZ, meta.title, meta.blurb, shelf.color, shelf.num, shelf.sub]);
 
   // Free the GPU buffers when the book is closed.
@@ -223,9 +235,10 @@ function BookBody({ id }: { id: BookId }) {
 
     if (st.bookPhase === 'opening') {
       my.tl += step;
-      const p = easeInOut(clamp01(my.tl / OPEN_PULL));
+      const p = easeOutQuart(clamp01(my.tl / OPEN_PULL));
       const o = easeInOut(clamp01((my.tl - OPEN_COVER_START) / OPEN_COVER_SECONDS));
       applyPose(p, o);
+      assets.leftBoard.visible = o > 0.02;
       if (my.tl >= OPEN_END) {
         st.setBookPhase('open');
         st.setMode('reading');
@@ -236,14 +249,16 @@ function BookBody({ id }: { id: BookId }) {
     if (st.bookPhase === 'closing') {
       my.tl += step;
       const o = 1 - easeInOut(clamp01(my.tl / CLOSE_COVER_SECONDS));
-      const p = 1 - easeInOut(clamp01((my.tl - CLOSE_PULL_START) / CLOSE_PULL_SECONDS));
+      const p = 1 - easeOutQuart(clamp01((my.tl - CLOSE_PULL_START) / CLOSE_PULL_SECONDS));
       applyPose(p, o);
+      assets.leftBoard.visible = o > 0.02;
       if (my.tl >= CLOSE_END) st.finishClose();
       return;
     }
 
     if (st.bookPhase !== 'open') return;
     applyPose(1, 1);
+    assets.leftBoard.visible = true;
 
     // Page turning: one sheet at a time, each following the reader's target spread.
     if (my.turn) {
@@ -280,6 +295,7 @@ function BookBody({ id }: { id: BookId }) {
         <primitive object={assets.coverBox} />
       </group>
       <primitive object={assets.back} />
+      <primitive object={assets.leftBoard} />
       <primitive object={assets.spine} />
       {assets.sheets.map((s, i) => (
         <primitive key={i} object={s.mesh} />

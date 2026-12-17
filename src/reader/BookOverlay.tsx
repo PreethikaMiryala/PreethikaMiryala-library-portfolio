@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { books, type BookId } from '../content';
-import { pagesFor } from './pages';
 import { spreadsFor, spreadOfPage, type Side } from './spreads';
 import { useLibrary } from '../store';
 import { BOOK, pixelsPerUnit, readingDistance } from '../scene/bookPose';
@@ -15,11 +13,13 @@ interface Viewport {
  * Real text laid over the open 3D book. The overlay is sized so one page lines up
  * with a page of the 3D model at the reading camera distance, so text and paper
  * move as one. It is hidden during a turn while the paper bends.
+ *
+ * There is no toolbar: contents sit on the inside cover, and the small corner
+ * arrows, page edges and arrow keys turn the pages. Esc or a click outside closes.
  */
 export function BookOverlay({ id }: { id: BookId }) {
   const meta = books.find((b) => b.id === id)!;
   const spreads = useMemo(() => spreadsFor(id), [id]);
-  const pages = useMemo(() => pagesFor(id), [id]);
   const spread = useLibrary((s) => s.spread);
   const turning = useLibrary((s) => s.turning);
   const phase = useLibrary((s) => s.bookPhase);
@@ -44,6 +44,7 @@ export function BookOverlay({ id }: { id: BookId }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [spread, requestSpread, requestClose]);
 
+  // Nothing is shown until the cover has finished opening, so there is no blank flash.
   if (phase !== 'open') return null;
 
   const aspect = vp.w / vp.h;
@@ -53,8 +54,9 @@ export function BookOverlay({ id }: { id: BookId }) {
   const narrow = aspect < 1;
 
   const sp = spreads[spread];
+  const canPrev = spread > 0;
+  const canNext = spread < spreads.length - 1;
   const goToPage = (index: number) => requestSpread(spreadOfPage(index));
-  const curPage = pages.findIndex((_, i) => spreadOfPage(i) === spread);
 
   const onSpreadUp = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
@@ -72,31 +74,8 @@ export function BookOverlay({ id }: { id: BookId }) {
     );
   };
 
-  const canPrev = spread > 0;
-  const canNext = spread < spreads.length - 1;
-
   return (
     <div className="bookdom" role="dialog" aria-modal="true" aria-label={`${meta.title} book`}>
-      <div className="bookdom__bar">
-        <span className="bookdom__title">{meta.title}</span>
-        <select
-          className="bookdom__select"
-          aria-label="Chapter"
-          value={curPage >= 0 ? String(curPage) : ''}
-          onChange={(e) => goToPage(Number(e.target.value))}
-        >
-          {curPage < 0 && <option value="">Contents</option>}
-          {pages.map((p, i) => (
-            <option key={p.label + i} value={i}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="icon-btn" onClick={requestClose} aria-label="Close book and return to the shelf">
-          <X size={18} strokeWidth={1.5} />
-        </button>
-      </div>
-
       <div
         className={`bookdom__spread ${turning ? 'bookdom--turning' : ''} ${narrow ? 'bookdom__spread--narrow' : ''}`}
         style={{
@@ -116,17 +95,28 @@ export function BookOverlay({ id }: { id: BookId }) {
             {side(sp?.right ?? null, 2 * spread + 1, 'right')}
           </>
         )}
-      </div>
 
-      <nav className="bookdom__nav" aria-label="Turn pages">
-        <button type="button" className="btn btn--ghost" onClick={() => requestSpread(spread - 1)} disabled={!canPrev || turning}>
-          <ChevronLeft size={16} strokeWidth={1.6} /> Previous
-        </button>
-        <span className="bookdom__hint">Click a page edge or use ← → · Esc closes</span>
-        <button type="button" className="btn btn--ghost" onClick={() => requestSpread(spread + 1)} disabled={!canNext || turning}>
-          Next <ChevronRight size={16} strokeWidth={1.6} />
-        </button>
-      </nav>
+        {canPrev && !turning && (
+          <button
+            type="button"
+            className="bookdom__arrow bookdom__arrow--prev"
+            onClick={() => requestSpread(spread - 1)}
+            aria-label="Previous page"
+          >
+            ←
+          </button>
+        )}
+        {canNext && !turning && (
+          <button
+            type="button"
+            className="bookdom__arrow bookdom__arrow--next"
+            onClick={() => requestSpread(spread + 1)}
+            aria-label="Next page"
+          >
+            →
+          </button>
+        )}
+      </div>
     </div>
   );
 }

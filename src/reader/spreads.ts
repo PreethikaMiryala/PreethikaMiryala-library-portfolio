@@ -1,4 +1,4 @@
-import { pagesFor, type PageDef } from './pages';
+import { contentsPage, pagesFor, type PageDef } from './pages';
 import type { BookId } from '../content';
 
 /** One side of a spread. `null` is a blank side; the first left side is the title page. */
@@ -14,7 +14,7 @@ export interface Spread {
  * the front cover; each content page then takes one side, left then right.
  */
 export function spreadsFor(id: BookId): Spread[] {
-  const seq: Side[] = [null, ...pagesFor(id)];
+  const seq: Side[] = [contentsPage(id), ...pagesFor(id)];
   if (seq.length % 2) seq.push(null);
   const out: Spread[] = [];
   for (let i = 0; i < seq.length; i += 2) out.push({ left: seq[i], right: seq[i + 1] });

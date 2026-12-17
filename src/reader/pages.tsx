@@ -3,6 +3,7 @@ import { ImagePlus, Mail, Github, Linkedin, Globe, Send, ArrowUpRight, ChevronDo
 import {
   about,
   achievements,
+  books,
   aiAutomation,
   aiPrograms,
   certifications,
@@ -251,22 +252,47 @@ function InternshipTaskPage({ task, n, total }: { task: InternshipTask; n: numbe
 
 /* ─────────────────────────── Projects ─────────────────────────── */
 
-function ProjectIndex({ goTo }: PageCtx) {
+/** One project per page, so each card fits without scrolling. */
+function ProjectIndexPage({ project, target, goTo }: { project: Project; target: number } & PageCtx) {
   return (
     <div>
       <Eyebrow>Projects</Eyebrow>
       <Title sub="Each project is a separate case study. Choose one to open it.">Selected work</Title>
       <div className="project-covers">
-        {projects.map((p, i) => (
-          <button type="button" key={p.id} className="project-cover" onClick={() => goTo(1 + i * 4)} style={{ ['--accent' as string]: p.accent }}>
-            <span className="project-cover__title">{p.title}</span>
-            <span className="project-cover__sub">{p.subtitle}</span>
-            <span className="project-cover__go">Open case study →</span>
-          </button>
-        ))}
+        <button type="button" className="project-cover" onClick={() => goTo(target)} style={{ ['--accent' as string]: project.accent }}>
+          <span className="project-cover__title">{project.title}</span>
+          <span className="project-cover__sub">{project.subtitle}</span>
+          <span className="project-cover__go">Open case study →</span>
+        </button>
       </div>
     </div>
   );
+}
+
+/** The chapter list shown on the inside of the front cover (left page of the first spread). */
+export function contentsPage(id: BookId): PageDef {
+  const meta = books.find((b) => b.id === id)!;
+  const entries = pagesFor(id)
+    .map((p, i) => ({ label: p.label, i }))
+    .filter((e) => !e.label.includes(' · '));
+  return {
+    label: 'Contents',
+    render: ({ goTo }) => (
+      <div>
+        <Eyebrow>Contents</Eyebrow>
+        <Title>{meta.title}</Title>
+        <ol className="chapter-list">
+          {entries.map((e) => (
+            <li key={e.i}>
+              <button type="button" className="chapter-list__item" onClick={() => goTo(e.i)}>
+                {e.label}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ),
+  };
 }
 
 function ProjectPages(p: Project): PageDef[] {
@@ -630,11 +656,23 @@ export function pagesFor(id: BookId): PageDef[] {
         })),
       ];
 
-    case 'projects':
+    case 'projects': {
+      // Index pages come first, one per project; each points at its own case study.
+      const groups = projects.map((p) => ProjectPages(p));
+      let at = projects.length;
+      const starts = groups.map((g) => {
+        const s0 = at;
+        at += g.length;
+        return s0;
+      });
       return [
-        { label: 'Projects', render: (ctx) => <ProjectIndex {...ctx} /> },
-        ...projects.flatMap((p) => ProjectPages(p)),
+        ...projects.map((p, i) => ({
+          label: p.title,
+          render: (ctx: PageCtx) => <ProjectIndexPage project={p} target={starts[i]} goTo={ctx.goTo} />,
+        })),
+        ...groups.flat(),
       ];
+    }
 
     case 'skills':
       return [

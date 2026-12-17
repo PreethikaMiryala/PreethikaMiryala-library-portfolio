@@ -4,6 +4,7 @@ import { useLibrary } from './store';
 import { playThud, setSoundMuted } from './sound';
 import { Reader } from './reader/Reader';
 import { SHELF_KEYS, SHELF_SPINES, idOfKey } from './scene/layout';
+import { BOOK, pixelsPerUnit, readingDistance } from './scene/bookPose';
 import { BookOverlay } from './reader/BookOverlay';
 import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
 
@@ -21,9 +22,22 @@ function detectWebGL(): boolean {
   }
 }
 
+/** The screen rectangle the open book fills, matching the 3D model and BookOverlay. */
+function holeRect() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const ppu = pixelsPerUnit(vh, readingDistance(vw / vh));
+  // Includes the boards around the pages, so the whole 3D book stays undimmed.
+  // The open front cover sits nearer the camera, so it draws about 10% larger.
+  const w = (2 * BOOK.PW + 0.06) * ppu * 1.1;
+  const h = (BOOK.PH + 0.05) * ppu * 1.1;
+  return { left: (vw - w) / 2, top: (vh - h) / 2, width: w, height: h };
+}
+
 export default function App() {
   const active = useLibrary((s) => s.active);
   const mode = useLibrary((s) => s.mode);
+  const bookPhase = useLibrary((s) => s.bookPhase);
   const hovered = useLibrary((s) => s.hovered);
   const muted = useLibrary((s) => s.muted);
   const reduced = useLibrary((s) => s.reducedMotion);
@@ -164,6 +178,19 @@ export default function App() {
       <p className="sr-only" aria-live="polite">
         {hovered ? `Focused on ${SHELF_SPINES.find((s) => s.key === hovered)?.title ?? hovered}. Press Enter to open.` : ''}
       </p>
+
+      {/* Dims everything outside the open book (the book keeps its own colour).
+          The catcher behind it closes the book when clicked outside. */}
+      <div
+        className={`book-dim ${active && bookPhase !== 'closed' ? 'book-dim--on' : ''}`}
+        onClick={() => active && closeBook()}
+        aria-hidden="true"
+      />
+      <div
+        className={`book-hole ${active && bookPhase !== 'closed' ? 'book-hole--on' : ''}`}
+        style={holeRect()}
+        aria-hidden="true"
+      />
 
       <AnimatePresence>
         {active && mode === 'reading' &&

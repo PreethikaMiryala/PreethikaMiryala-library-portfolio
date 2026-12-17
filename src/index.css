@@ -1506,7 +1506,7 @@ canvas {
 }
 .bookdom__side .book__content {
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .bookdom__num {
   position: absolute;
@@ -1518,61 +1518,6 @@ canvas {
 .bookdom__side--left .bookdom__num { left: 8%; }
 .bookdom__side--right .bookdom__num { right: 8%; }
 .bookdom__spread--narrow .bookdom__side { width: 100%; }
-.bookdom__bar {
-  position: fixed;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 10px 6px 16px;
-  border-radius: 999px;
-  background: rgba(250, 244, 230, 0.92);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  pointer-events: auto;
-  color: var(--ink);
-}
-.bookdom__title {
-  font-family: var(--serif, Georgia, serif);
-  font-size: 15px;
-}
-.bookdom__select {
-  font: inherit;
-  font-size: 13px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(90, 60, 30, 0.3);
-  background: #fffaf0;
-  color: var(--ink);
-  max-width: 220px;
-}
-.bookdom__nav {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  pointer-events: auto;
-  color: #f3e6c8;
-}
-.bookdom__nav .btn--ghost {
-  background: rgba(250, 244, 230, 0.92);
-  color: var(--ink);
-  border-color: rgba(90, 60, 30, 0.3);
-}
-.bookdom__nav .btn--ghost:disabled {
-  opacity: 0.45;
-}
-.bookdom__hint {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(20, 14, 10, 0.55);
-  font-size: 12px;
-  color: #f3e6c8;
-}
 
 /* Right-wall title, lit by the room like the reference */
 .wall-title {
@@ -1601,4 +1546,96 @@ canvas {
 }
 .wall-title--hidden {
   opacity: 0;
+}
+
+/* ── Book pages: no scrollbars, content is paginated instead ── */
+.bookdom__side.book__page {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.bookdom__side .book__content {
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Small corner arrows, in the page ink colour, shown only when a page exists that way */
+.bookdom__arrow {
+  position: absolute;
+  bottom: calc(var(--ppu) * 0.03);
+  width: calc(var(--ppu) * 0.06);
+  height: calc(var(--ppu) * 0.06);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(70, 50, 30, 0.45);
+  font-size: calc(var(--ppu) * 0.04);
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.bookdom__arrow:hover,
+.bookdom__arrow:focus-visible {
+  color: rgba(70, 50, 30, 0.9);
+  background: rgba(70, 50, 30, 0.08);
+  outline: none;
+}
+.bookdom__arrow--prev { left: calc(var(--ppu) * 0.03); }
+.bookdom__arrow--next { right: calc(var(--ppu) * 0.03); }
+
+/* Contents on the inside cover */
+.chapter-list {
+  list-style: none;
+  margin: 1.2em 0 0;
+  padding: 0;
+}
+.chapter-list li + li {
+  margin-top: 0.5em;
+}
+.chapter-list__item {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.2em 0;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px solid rgba(70, 50, 30, 0.2);
+}
+.chapter-list__item:hover {
+  border-bottom-color: rgba(70, 50, 30, 0.6);
+}
+
+/* Background dims while a book is out, and the hero text steps back */
+.book-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: transparent;
+  pointer-events: none;
+}
+.book-dim--on {
+  pointer-events: auto;
+}
+/* The hole is transparent; its huge shadow darkens the rest of the screen. */
+.book-hole {
+  position: fixed;
+  z-index: 21;
+  border-radius: 4px;
+  box-shadow: 0 0 0 100vmax rgba(8, 5, 3, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.book-hole--on {
+  opacity: 1;
+}
+.app:not([data-mode='library']) .wall-title,
+.app:not([data-mode='library']) .masthead {
+  opacity: 0;
+  transition: opacity 0.45s ease;
 }
