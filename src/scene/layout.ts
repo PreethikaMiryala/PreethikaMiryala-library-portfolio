@@ -23,7 +23,8 @@ export const BAYS: ReadonlyArray<readonly [number, number]> = [
 
 /** Y at which books stand on each row, and the tallest book that row allows. */
 export const LEVEL_BASE = [0.07, 2.37] as const;
-export const LEVEL_MAX_H = [1.95, 1.7] as const;
+/** Books fill their row: the lower row runs to the middle board, the upper row to the top board. */
+export const LEVEL_MAX_H = [2.15, 1.78] as const;
 
 export const BOOK_DEPTH = 0.84;
 export const FEATURE_THICKNESS = 0.15;
@@ -88,21 +89,23 @@ function titleHash(text: string) {
   return h;
 }
 
-/** Fill a bay of one row with unlabelled dummy books, left to right, up to `limitX`. */
-function dummyBay(level: number, bay: number, rand: () => number, limitX?: number): PlacedBook[] {
-  const [minX, maxX] = BAYS[bay];
-  const limit = limitX ?? maxX - 0.02;
+/**
+ * Fill x ∈ [x0, x1] on one row with unlabelled vintage dummy books.
+ * Heights run from 90% to 100% of the row, so the books fill the shelf.
+ */
+function dummyRange(level: number, tag: string, x0: number, x1: number, rand: () => number): PlacedBook[] {
   const out: PlacedBook[] = [];
   const base = LEVEL_BASE[level];
   const maxH = LEVEL_MAX_H[level];
-  let x = minX + 0.03;
+  let x = x0;
   let n = 0;
-  while (x < limit - 0.06) {
-    const t = 0.06 + rand() * 0.1;
-    if (x + t > limit) break;
-    const h = maxH * (0.65 + rand() * 0.35);
+  while (x < x1 - 0.05) {
+    const t = 0.065 + rand() * 0.09;
+    if (x + t > x1) break;
+    const h = maxH * (0.9 + rand() * 0.1);
+    const key = `dummy-${level}-${tag}-${n++}`;
     out.push({
-      key: `dummy-${level}-${bay}-${n++}`,
+      key,
       x: x + t / 2,
       y: base + h / 2,
       z: (rand() - 0.5) * 0.02,
@@ -111,7 +114,7 @@ function dummyBay(level: number, bay: number, rand: () => number, limitX?: numbe
       d: BOOK_DEPTH - 0.04,
       color: DUMMY_COLORS[Math.floor(rand() * DUMMY_COLORS.length)],
       accent: '#c9b48a',
-      title: DUMMY_TITLES[titleHash(`${level}-${bay}-${n}`) % DUMMY_TITLES.length],
+      title: DUMMY_TITLES[titleHash(key) % DUMMY_TITLES.length],
     });
     x += t + 0.006;
   }
@@ -142,14 +145,23 @@ function functionalRow(): PlacedBook[] {
 }
 
 /**
- * Bottom row is all vintage dummies, with the box at the far right.
- * Top row has the seven functional books on the left and the picture on the right.
+ * Both rows are filled edge to edge with vintage dummies, except the bottom-right box.
+ * The seven functional books sit in the middle of the top row, with dummies either side.
  */
 export function buildLayout(): PlacedBook[] {
   const rand = rng(1861);
+  const [lo, hi] = BAYS[0];
+  const w = SHELF_SPINES.length * (FEATURE_THICKNESS + 0.01);
+  const startX = (lo + hi) / 2 - w / 2;
+  const endX = startX + w;
   return [
-    ...dummyBay(0, 0, rand),
-    ...dummyBay(0, 1, rand, 2.2),
+    // Lower row: dummies across both bays, stopping short of the box on the right
+    ...dummyRange(0, 'a', BAYS[0][0] + 0.03, BAYS[0][1] - 0.02, rand),
+    ...dummyRange(0, 'b', BAYS[1][0] + 0.03, 2.2, rand),
+    // Upper row: dummies fill the gaps either side of the seven feature books
+    ...dummyRange(1, 'L', BAYS[0][0] + 0.03, startX - 0.03, rand),
+    ...dummyRange(1, 'R', endX + 0.03, BAYS[0][1] - 0.02, rand),
+    ...dummyRange(1, 'M', BAYS[1][0] + 0.03, 2.05, rand),
     ...functionalRow(),
   ];
 }
