@@ -69,7 +69,52 @@ export function Room() {
 
       <Window />
       <SunPatch position={[3.75, 3.3, -1.16]} />
+      <Mobile position={[-4.45, 4.5, -1.1]} />
       <PhotoFrame position={[4.6, 3.1, -1.16]} />
+    </group>
+  );
+}
+
+/** Brass mobile on a wall arm: three hanging discs that sway gently in the air. */
+function Mobile({ position }: { position: [number, number, number] }) {
+  const sway = useRef<THREE.Group>(null!);
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b08a4a', metalness: 0.8, roughness: 0.35 }), []);
+  const discs = useMemo(
+    () => [
+      { x: -0.5, y: -0.65, c: '#a8432f' },
+      { x: 0.0, y: -0.95, c: '#efe3c8' },
+      { x: 0.42, y: -0.55, c: '#2e3e58' },
+    ],
+    [],
+  );
+  const mats = useMemo(() => discs.map((d) => new THREE.MeshStandardMaterial({ color: d.c, roughness: 0.6 })), [discs]);
+
+  useFrame((state) => {
+    if (sway.current) sway.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.9) * 0.05;
+  });
+
+  return (
+    <group position={position} scale={0.55}>
+      {/* Wall bracket and arm */}
+      <mesh position={[-0.1, 0, 0.04]} material={brass}>
+        <boxGeometry args={[0.1, 0.1, 0.06]} />
+      </mesh>
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[0.1, 0, 0.1]} material={brass}>
+        <cylinderGeometry args={[0.012, 0.012, 1.0, 8]} />
+      </mesh>
+      <group ref={sway} position={[0.1, 0, 0.1]}>
+        {discs.map((d, i) => (
+          <group key={i} position={[d.x, 0, 0]}>
+            <mesh position={[0, -0.25 + d.y / 2, 0]}>
+              <cylinderGeometry args={[0.004, 0.004, Math.abs(d.y) - 0.1, 4]} />
+              <meshStandardMaterial color="#d8cdb4" />
+            </mesh>
+            <mesh position={[0, d.y - 0.08, 0]} material={mats[i]} castShadow>
+              <sphereGeometry args={[0.1, 20, 16]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
     </group>
   );
 }
