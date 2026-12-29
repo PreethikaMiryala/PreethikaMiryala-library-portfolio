@@ -15,18 +15,37 @@ import {
   walnutTexture,
   wallTexture,
 } from '../textures';
+import { pbrMaps } from './fx/pbr';
+import { leafGeometry, leafTextures, phyllotaxis, shadeGeometry, vaseGeometry } from './fx/geometry';
+import { VolumetricCone } from './fx/VolumetricCone';
 
 const PLACED = buildLayout();
+
+/** Emissive colours above 1.0: in the half-float buffer these feed the HDR bloom. */
+const MOON_HDR = new THREE.Color('#f4ecd6').multiplyScalar(2.6);
+const FLAME_HDR = new THREE.Color('#ffc46e');
 
 /** Height of the top of the crown moulding, where the clock and vase stand. */
 const CROWN_Y = SHELF.boardY[3] + 0.2;
 
 /* Shared palette and materials ─────────────────────────────────────── */
 
+/** Varnished walnut: colour, normal and roughness maps from one procedural texture, plus a clearcoat. */
 function useWood(rx: number, ry: number, color = '#ffffff') {
   return useMemo(() => {
     const map = walnutTexture(rx, ry);
-    return new THREE.MeshStandardMaterial({ map, color, roughness: 0.62, metalness: 0.02 });
+    const { normalMap, roughnessMap } = pbrMaps(`walnut-${rx}-${ry}`, map, 0.8, [0.6, 0.22]);
+    return new THREE.MeshPhysicalMaterial({
+      map,
+      color,
+      normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap,
+      roughness: 1,
+      metalness: 0,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.42,
+    });
   }, [rx, ry, color]);
 }
 
@@ -40,7 +59,9 @@ export function Room() {
     t.needsUpdate = true;
     return t;
   }, []);
+  const floorPbr = useMemo(() => pbrMaps('floor', floorTex, 1.1, [0.55, 0.3]), [floorTex]);
   const plaster = useMemo(() => plasterTexture(), []);
+  const plasterPbr = useMemo(() => pbrMaps('plaster', plaster, 1.6, [0.92, 0.05]), [plaster]);
   const wall = useMemo(() => wallTexture(), []);
   const wallMat = useRef<THREE.MeshStandardMaterial>(null!);
 
@@ -49,13 +70,22 @@ export function Room() {
       {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 3]} receiveShadow>
         <planeGeometry args={[30, 16]} />
-        <meshStandardMaterial map={floorTex} roughness={0.55} metalness={0.05} />
+        <meshPhysicalMaterial
+          map={floorTex}
+          normalMap={floorPbr.normalMap}
+          normalScale={[0.8, 0.8]}
+          roughnessMap={floorPbr.roughnessMap}
+          roughness={1}
+          metalness={0}
+          clearcoat={0.5}
+          clearcoatRoughness={0.3}
+        />
       </mesh>
 
       {/* Back wall: plaster above, panelled wainscot below */}
       <mesh position={[0, 5, -1.2]} receiveShadow>
         <planeGeometry args={[30, 10]} />
-        <meshStandardMaterial ref={wallMat} map={plaster} color="#d9c4a6" roughness={0.95} />
+        <meshStandardMaterial ref={wallMat} map={plaster} normalMap={plasterPbr.normalMap} normalScale={[0.6, 0.6]} color="#d9c4a6" roughness={0.95} />
       </mesh>
       <mesh position={[0, 0.85, -1.19]} receiveShadow>
         <planeGeometry args={[30, 1.7]} />
@@ -108,7 +138,8 @@ function Window() {
       {/* Moon */}
       <mesh ref={moon} position={[0.28, 0.55, 0.02]}>
         <sphereGeometry args={[0.13, 32, 32]} />
-        <meshBasicMaterial color="#f4ecd6" toneMapped={false} />
+        {/* HDR: brighter than white, so only the moon passes the bloom threshold */}
+        <meshBasicMaterial color={MOON_HDR} toneMapped={false} />
       </mesh>
       <mesh position={[0.28, 0.55, 0.019]}>
         <circleGeometry args={[0.32, 32]} />
@@ -295,11 +326,21 @@ export function Shelf() {
 /** Non-book objects on the shelves and desk. */
 function Objects() {
   const wood = useWood(1, 1, '#5a3a26');
-  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 0.85, roughness: 0.3 }), []);
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.32 }), []);
   const cardboard = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b89a6e', roughness: 0.95 }), []);
   const cream = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.9 }), []);
-  const ceramic = useMemo(() => new THREE.MeshStandardMaterial({ color: '#23302b', roughness: 0.25, metalness: 0.05 }), []);
-  const leaf = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2f4a36', roughness: 0.8 }), []);
+  const ceramic = useMemo(
+    () => new THREE.MeshPhysicalMaterial({ color: '#23302b', roughness: 0.35, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    [],
+  );
+  // Leaf cards: colour + cut-out alpha + vein normals. alphaTest also cuts the shadow to the leaf shape.
+  const leaf = useMemo(() => {
+    const { map, alphaMap, normalMap } = leafTextures();
+    return new THREE.MeshStandardMaterial({ map, alphaMap, normalMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55 });
+  }, []);
+  const leafGeo = useMemo(() => leafGeometry(), []);
+  const leaves = useMemo(() => phyllotaxis(22), []);
+  const vaseGeo = useMemo(() => vaseGeometry(), []);
 
   const baseL0 = LEVEL_BASE[0];
   const baseL1 = LEVEL_BASE[1];
@@ -354,26 +395,18 @@ function Objects() {
           <cylinderGeometry args={[0.16, 0.12, 0.3, 24]} />
           <meshStandardMaterial color="#7a4a2e" roughness={0.8} />
         </mesh>
-        {[
-          [0, 0.56, 0, 0.26],
-          [-0.12, 0.46, 0.05, 0.16],
-          [0.13, 0.5, -0.05, 0.18],
-          [0.02, 0.72, 0.04, 0.15],
-        ].map(([x, y, z, r], i) => (
-          <mesh key={`leaf${i}`} position={[x, y, z]} castShadow material={leaf}>
-            <sphereGeometry args={[r, 18, 14]} />
-          </mesh>
+        {/* Procedural plant: leaf cards set out by the golden angle */}
+        {leaves.map((l, i) => (
+          <group key={`leaf${i}`} position={[0, l.y, 0]} rotation={[0, l.yaw, 0]}>
+            <mesh geometry={leafGeo} material={leaf} rotation={[l.pitch, 0, 0]} scale={l.scale} castShadow receiveShadow />
+          </group>
         ))}
       </group>
 
       {/* Vase with reeds on top of the cabinet, left of the clock */}
       <group position={[-1.7, CROWN_Y, -0.1]} scale={0.7}>
-        <mesh position={[0, 0.28, 0]} castShadow material={ceramic}>
-          <sphereGeometry args={[0.2, 32, 24]} />
-        </mesh>
-        <mesh position={[0, 0.5, 0]} material={ceramic}>
-          <cylinderGeometry args={[0.07, 0.14, 0.26, 24]} />
-        </mesh>
+        {/* Lathed from a spline profile */}
+        <mesh geometry={vaseGeo} castShadow receiveShadow material={ceramic} />
         {Array.from({ length: 9 }).map((_, i) => {
           const a = (i / 9) * Math.PI * 2;
           const tilt = 0.12 + (i % 3) * 0.04;
@@ -454,7 +487,7 @@ export function Desk() {
   const cz = (z0 + z1) / 2;
   const cream = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe3c8', roughness: 0.9 }), []);
   const ceramic = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b3b34', roughness: 0.2 }), []);
-  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 0.85, roughness: 0.3 }), []);
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.32 }), []);
 
   return (
     <group>
@@ -501,10 +534,7 @@ export function Desk() {
         <mesh position={[0, 0.2, 0]} material={cream} castShadow>
           <cylinderGeometry args={[0.04, 0.04, 0.3, 24]} />
         </mesh>
-        <mesh position={[0, 0.39, 0]}>
-          <sphereGeometry args={[0.03, 16, 12]} />
-          <meshBasicMaterial color="#ffd38a" toneMapped={false} />
-        </mesh>
+        <CandleFlame />
       </group>
 
       {/* Globe on a brass stand */}
@@ -521,6 +551,34 @@ export function Desk() {
   );
 }
 
+/** Candle flame: an emissive teardrop that flickers, with a small warm light. */
+function CandleFlame() {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000000', emissive: FLAME_HDR, emissiveIntensity: 6, roughness: 1 }), []);
+  const mesh = useRef<THREE.Mesh>(null!);
+  const light = useRef<THREE.PointLight>(null!);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const f = 0.85 + 0.1 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 23.7 + 1.3);
+    mat.emissiveIntensity = 6 * f;
+    if (light.current) light.current.intensity = 0.5 * f;
+    if (mesh.current) {
+      mesh.current.scale.set(1, 1 + 0.08 * Math.sin(t * 9.1), 1);
+      mesh.current.rotation.z = 0.06 * Math.sin(t * 3.7);
+    }
+  });
+  return (
+    <group position={[0, 0.37, 0]}>
+      <mesh ref={mesh} material={mat} scale={[1, 1, 1]}>
+        <sphereGeometry args={[0.022, 16, 12]} />
+      </mesh>
+      <mesh material={mat} position={[0, 0.03, 0]} scale={[0.6, 1.6, 0.6]}>
+        <coneGeometry args={[0.02, 0.04, 16]} />
+      </mesh>
+      <pointLight ref={light} color="#ffb060" intensity={0.5} distance={2.2} decay={2} />
+    </group>
+  );
+}
+
 /* ─────────────────────────────── Lamp ─────────────────────────────── */
 
 const LAMP_INNER = new THREE.Color('#ffcf8a');
@@ -528,8 +586,13 @@ const LAMP_BULB = new THREE.Color('#fff1cf');
 
 export function Lamp() {
   const shadeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.5, side: THREE.DoubleSide }), []);
-  const innerMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf8a', side: THREE.BackSide, toneMapped: false }), []);
-  const bulbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff1cf', toneMapped: false }), []);
+  // Emissive materials: the bulb runs well above 1.0 (HDR) so it blooms; the inside of the shade glows softly.
+  const innerMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#000000', emissive: LAMP_INNER, emissiveIntensity: 1.4, side: THREE.DoubleSide, roughness: 1 }),
+    [],
+  );
+  const bulbMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000000', emissive: LAMP_BULB, emissiveIntensity: 9, roughness: 1 }), []);
+  const shadeGeo = useMemo(() => shadeGeometry(), []);
   const cordMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8dfcc', roughness: 0.8 }), []);
   const tassel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe3c8', roughness: 0.9 }), []);
   const halo = useMemo(() => glowTexture(), []);
@@ -549,8 +612,8 @@ export function Lamp() {
     if (spot.current) spot.current.intensity = 120 * L;
     if (point.current) point.current.intensity = 6 * L;
     if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.22 * L;
-    innerMat.color.copy(LAMP_INNER).multiplyScalar(0.12 + 0.88 * lit.current);
-    bulbMat.color.copy(LAMP_BULB).multiplyScalar(0.12 + 0.88 * lit.current);
+    innerMat.emissiveIntensity = 0.12 + 1.3 * lit.current;
+    bulbMat.emissiveIntensity = 0.3 + 8.7 * lit.current;
   });
 
   /** Pull the cord: the lamp switches and the cord swings back into place. */
@@ -571,15 +634,9 @@ export function Lamp() {
       </mesh>
       {/* Shade: wide at the bottom, narrow at the top */}
       <group position={[0, 5.2, 1.2]}>
-        <mesh material={shadeMat} castShadow>
-          <cylinderGeometry args={[0.26, 0.74, 0.62, 64, 1, true]} />
-        </mesh>
-        <mesh material={innerMat} position={[0, -0.02, 0]}>
-          <cylinderGeometry args={[0.24, 0.72, 0.6, 64, 1, true]} />
-        </mesh>
-        <mesh position={[0, 0.31, 0]} material={shadeMat}>
-          <cylinderGeometry args={[0.27, 0.27, 0.02, 32]} />
-        </mesh>
+        {/* Lathed shade with a rolled lip and collar */}
+        <mesh geometry={shadeGeo} material={shadeMat} castShadow />
+        <mesh geometry={shadeGeo} material={innerMat} scale={[0.97, 0.97, 0.97]} position={[0, -0.01, 0]} />
         <mesh position={[0, -0.2, 0]} material={bulbMat}>
           <sphereGeometry args={[0.08, 24, 18]} />
         </mesh>
@@ -587,6 +644,8 @@ export function Lamp() {
           <spriteMaterial map={halo} color="#ffb866" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
         <pointLight ref={point} position={[0, -0.25, 0]} color="#ffbe72" intensity={6} distance={9} decay={2} />
+        {/* Volumetric shaft of light under the shade */}
+        <VolumetricCone lit={() => lit.current * (useLibrary.getState().night ? 1 : 0.35)} />
 
         {/* Pull-cord and tassel, hanging from the shade rim. Click the tassel to switch the lamp. */}
         <group ref={cord} position={[0, -0.31, 0]}>

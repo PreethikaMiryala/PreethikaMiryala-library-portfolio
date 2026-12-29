@@ -19,7 +19,7 @@
   overflow: hidden;
   cursor: auto;
   color: var(--ink);
-  font-family: Mansalva, "Segoe Print", cursive;
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
   background:
     radial-gradient(120% 85% at 50% 42%, #0e131e 0%, #080b13 52%, #05070c 100%);
   animation: nb-in 0.35s ease-out both;
@@ -285,10 +285,14 @@
   flex-direction: column;
   overflow: hidden;
   isolation: isolate;
-  font-family: Mansalva, cursive;
-  color: #1d2440;
-  font-size: calc(var(--u) * 2.1);
-  line-height: 1.25;
+  /* Set like a printed textbook: a book serif, justified and hyphenated, near-black ink. */
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
+  font-feature-settings: "kern", "liga", "onum";
+  color: #22201c;
+  font-size: calc(var(--u) * 1.62);
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
   padding: calc(var(--u) * 1.8) calc(var(--u) * 2.6) calc(var(--u) * 2.2);
   background-color: var(--cream);
   pointer-events: auto;
@@ -340,12 +344,18 @@
   background-size: calc(var(--u) * 2.6) calc(var(--u) * 2.6);
 }
 
+/* A chapter heading: small-caps running head over a hairline rule. */
 .month {
-  margin: 0 0 calc(var(--u) * 0.6);
-  color: #9c2f28;
-  font-size: calc(var(--u) * 4.6);
-  font-weight: 400;
-  line-height: 1;
+  margin: 0 0 calc(var(--u) * 1.1);
+  padding-bottom: calc(var(--u) * 0.55);
+  border-bottom: 1px solid rgba(34, 32, 28, 0.28);
+  color: #8a2b22;
+  font-size: calc(var(--u) * 1.55);
+  font-weight: 600;
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+  text-transform: lowercase;
+  line-height: 1.2;
 }
 
 .cells {
@@ -424,15 +434,25 @@
   margin-top: calc(var(--u) * 0.9);
   max-width: calc(var(--u) * 27);
   text-align: center;
+  /* A figure caption: smaller italic text under the print. */
+  font-size: 0.86em;
+  font-style: italic;
+  line-height: 1.38;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 .date {
-  color: #9c2f28;
+  color: #8a2b22;
   margin-right: calc(var(--u) * 0.6);
+  font-size: 0.82em;
+  font-weight: 600;
+  font-style: normal;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
 }
 
 /* Words written straight onto the page. */
@@ -442,13 +462,21 @@
 }
 
 .words {
-  margin: 0 0 calc(var(--u) * 0.5);
-  font-size: 1.5714em; /* 3.3u on a 2.1u page */
-  line-height: 1.12;
+  margin: 0 0 calc(var(--u) * 0.45);
+  font-size: 1.55em; /* 2.5u on a 1.62u page */
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .body {
   margin: 0 0 calc(var(--u) * 0.55);
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: normal;
+  text-wrap: pretty;
 }
 
 .list {
@@ -463,14 +491,15 @@
 }
 
 .list li::before {
-  content: "–";
+  content: "•";
   position: absolute;
-  left: 0;
-  color: #9c2f28;
+  left: calc(var(--u) * 0.3);
+  color: #8a2b22;
 }
 
 .list .sub {
-  color: rgba(29, 36, 64, 0.55);
+  color: rgba(34, 32, 28, 0.58);
+  font-style: italic;
 }
 
 .links {
@@ -525,7 +554,8 @@
   border: calc(var(--u) * 0.2) dashed rgba(70, 72, 84, 0.5);
   border-radius: calc(var(--u) * 1.1);
   color: #565b6c;
-  font-size: calc(var(--u) * 2.5);
+  font-size: calc(var(--u) * 2);
+  font-style: italic;
   transform: rotate(-0.6deg);
 }
 

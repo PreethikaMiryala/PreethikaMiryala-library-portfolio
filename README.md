@@ -52,6 +52,7 @@ Images and screenshots go in `public/media/` (see the README there). Each intern
 
 - **Hover** pulls a book forward and shows its title. **Click** picks the book, the camera moves in, and the book opens. **Drag** moves a book with spring physics and it snaps back when released.
 - **Keyboard:** ← → move along the shelf, Enter opens the focused book, Esc closes it. In a book, ← → turn pages and Esc returns to the shelf.
+- **Scroll** (wheel, PageUp/PageDown or a vertical swipe) glides the camera in along the shelf toward the desk.
 - **Index** (top-right) lists all nine books as plain buttons for screen readers and touch.
 - **Day / Night** toggles the lighting; **Sound** toggles synthesised page and book sounds (off by default).
 - **Reduced motion:** the OS setting turns off camera tweens, page turns and dust drift.
@@ -66,13 +67,21 @@ src/
   App.tsx             intro, HUD, keyboard, open/close flow
   store.ts            Zustand state (active book, mode, day/night, sound)
   scene/
-    Scene.tsx         Canvas, camera rig (GSAP tweens), lights, post-processing
-    Library.tsx       room, window, shelf, desk, lamp, clock, plant, dust
+    Scene.tsx         Canvas, camera rig + scroll dolly, IBL, HDR post-processing chain
+    Library.tsx       room, window, shelf, desk, lamp, candle, clock, plant, dust
     Book.tsx          book physics, hover, drag and pick
     layout.ts         deterministic shelf layout
+    fx/
+      geometry.ts     procedural lathe shade and vase, curled leaf cards, phyllotaxis
+      pbr.ts          normal + roughness maps derived from procedural textures; room IBL
+      VolumetricCone.tsx  additive light-shaft shader under the lamp
+      effects.ts      custom motion blur (depth reprojection) and colour grade effects
+      scroll.ts       wheel / PageUp-Down / touch scroll with a damped spring
+  notebook/           framework-free pocket notebook (open, page fold, turns)
+    util.js book.js pages.js turn.js app.js css/app.css
   reader/
-    Reader.tsx        the open book: cover, page turns, navigation
-    pages.tsx         page renderers for every book
+    NotebookReader.tsx  mounts the notebook for the open book
+    notebookContent.ts  portfolio content laid out as notebook entries
   ui/Chrome.tsx       intro, masthead, HUD, index, custom cursor
   textures.ts         procedural walnut, spines, covers, sky, floor
   sound.ts            WebAudio effects (no audio files)
