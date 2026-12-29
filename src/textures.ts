@@ -86,11 +86,11 @@ export function wallTexture() {
 /** Warm plaster wall above the wainscot. */
 export function plasterTexture() {
   return canvasTexture('plaster', 512, 512, (ctx) => {
-    ctx.fillStyle = '#4a3b30';
+    ctx.fillStyle = '#8c6c54';
     ctx.fillRect(0, 0, 512, 512);
     const r = rng(33);
     for (let i = 0; i < 2600; i++) {
-      const v = 60 + Math.floor(r() * 40);
+      const v = 110 + Math.floor(r() * 50);
       ctx.fillStyle = `rgba(${v + 20},${v},${v - 12},0.08)`;
       ctx.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 3);
     }
@@ -160,15 +160,106 @@ export function nightSkyTexture() {
   });
 }
 
-/** Day sky used when the library is switched to daylight. */
+/**
+ * Daylight through the window: a hazy, sunlit garden seen out of focus.
+ * Soft foliage masses in sage and olive, with a warm glow at the upper right.
+ */
 export function daySkyTexture() {
-  return canvasTexture('day-sky', 512, 768, (ctx) => {
-    const g = ctx.createLinearGradient(0, 0, 0, 768);
-    g.addColorStop(0, '#9fb6c4');
-    g.addColorStop(0.6, '#d9d0bd');
-    g.addColorStop(1, '#b8a58a');
+  return canvasTexture('day-garden', 512, 900, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 900);
+    g.addColorStop(0, '#fbf3df');
+    g.addColorStop(0.45, '#f1e7c9');
+    g.addColorStop(1, '#c9c29a');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 768);
+    ctx.fillRect(0, 0, 512, 900);
+    const r = rng(733);
+    ctx.filter = 'blur(14px)';
+    const greens = ['#a8b27c', '#8f9d63', '#c3c792', '#7d8a55', '#b9b884'];
+    for (let i = 0; i < 70; i++) {
+      const y = 260 + r() * 640;
+      ctx.globalAlpha = 0.22 + r() * 0.35 * (y / 900);
+      ctx.fillStyle = greens[Math.floor(r() * greens.length)];
+      ctx.beginPath();
+      ctx.arc(r() * 512, y, 30 + r() * 70, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Tree trunks, far away and soft
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#5b5536';
+    for (let i = 0; i < 4; i++) ctx.fillRect(40 + r() * 430, 420 + r() * 120, 8 + r() * 10, 600);
+    // Sun glow
+    ctx.filter = 'blur(30px)';
+    ctx.globalAlpha = 0.85;
+    const s = ctx.createRadialGradient(380, 170, 10, 380, 170, 260);
+    s.addColorStop(0, '#fffaf0');
+    s.addColorStop(1, 'rgba(255,248,230,0)');
+    ctx.fillStyle = s;
+    ctx.fillRect(0, 0, 512, 600);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+  });
+}
+
+/**
+ * Ribbed glass for the pendant: fine vertical flutes around the dome (lathe u),
+ * brighter toward the open rim, where the bulb sits.
+ */
+export function ribbedGlassTexture() {
+  return canvasTexture('ribbed-glass', 512, 128, (ctx) => {
+    const v = ctx.createLinearGradient(0, 0, 0, 128);
+    v.addColorStop(0, '#ffffff');
+    v.addColorStop(1, '#b9a68a');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 512, 128);
+    const ribs = 56;
+    for (let i = 0; i < ribs; i++) {
+      const x = (i / ribs) * 512;
+      const w = 512 / ribs;
+      const g = ctx.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, 'rgba(60,40,20,0.28)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.18)');
+      g.addColorStop(1, 'rgba(60,40,20,0.28)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, w, 128);
+    }
+  });
+}
+
+/** A small landscape painting for the picture frame: trees by a path at golden hour. */
+export function landscapeTexture() {
+  return canvasTexture('landscape', 256, 320, (ctx) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 200);
+    sky.addColorStop(0, '#e9d7b0');
+    sky.addColorStop(1, '#f3e2bd');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 256, 320);
+    const ground = ctx.createLinearGradient(0, 190, 0, 320);
+    ground.addColorStop(0, '#9a8a55');
+    ground.addColorStop(1, '#6d5a35');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 190, 256, 130);
+    // Path
+    ctx.fillStyle = '#d8c39a';
+    ctx.beginPath();
+    ctx.moveTo(110, 200);
+    ctx.lineTo(140, 200);
+    ctx.lineTo(210, 320);
+    ctx.lineTo(60, 320);
+    ctx.fill();
+    // Trees
+    const r = rng(41);
+    ctx.filter = 'blur(1.5px)';
+    for (let i = 0; i < 26; i++) {
+      const x = r() * 256;
+      const y = 120 + r() * 90;
+      ctx.fillStyle = ['#7c3f22', '#a8562a', '#5f6b3a', '#8a7a3a', '#b36b33'][Math.floor(r() * 5)];
+      ctx.beginPath();
+      ctx.arc(x, y, 18 + r() * 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.filter = 'none';
+    ctx.fillStyle = '#3b2a1c';
+    for (let i = 0; i < 7; i++) ctx.fillRect(r() * 256, 190, 3, 40 + r() * 30);
   });
 }
 
@@ -261,6 +352,21 @@ export function spineTexture(
     }
     ctx.restore();
 
+    // Unlabelled books are dressed as old leather bindings: raised bands and a title label.
+    if (!title && !num) {
+      ctx.fillStyle = gold;
+      const r2 = rng(hash(key) ^ 0x51);
+      for (const y0 of [0.07, 0.11, 0.86, 0.9]) ctx.fillRect(width * 0.08, height * y0, width * 0.84, Math.max(1, height * 0.006));
+      if (r2() > 0.35) {
+        const ly = 0.15 + r2() * 0.08;
+        ctx.fillStyle = r2() > 0.5 ? 'rgba(20,12,8,0.35)' : 'rgba(110,30,24,0.4)';
+        ctx.fillRect(width * 0.16, height * ly, width * 0.68, height * 0.08);
+        ctx.fillStyle = gold;
+        ctx.globalAlpha = 0.75;
+        for (let i = 0; i < 2; i++) ctx.fillRect(width * 0.26, height * (ly + 0.022 + i * 0.026), width * (0.26 + r2() * 0.2), Math.max(1, height * 0.004));
+        ctx.globalAlpha = 1;
+      }
+    }
     // Thin band near the foot of the spine
     ctx.strokeStyle = gold;
     ctx.lineWidth = Math.max(1, width * 0.03);
@@ -353,4 +459,50 @@ export function paperDataUrl(): string {
   }
   paperUrl = canvas.toDataURL('image/jpeg', 0.85);
   return paperUrl;
+}
+
+/** An antique globe: parchment seas, umber land masses, faint graticule. */
+export function globeTexture() {
+  return canvasTexture('globe', 512, 256, (ctx) => {
+    ctx.fillStyle = '#d6bd86';
+    ctx.fillRect(0, 0, 512, 256);
+    const r = rng(907);
+    ctx.fillStyle = '#8b6a3c';
+    for (let c = 0; c < 7; c++) {
+      const cx = r() * 512;
+      const cy = 50 + r() * 156;
+      for (let i = 0; i < 14; i++) {
+        ctx.beginPath();
+        ctx.arc(cx + (r() - 0.5) * 70, cy + (r() - 0.5) * 50, 8 + r() * 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = 'rgba(70,45,20,0.35)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < 512; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+    for (let y = 32; y < 256; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+  });
+}
+
+/** Vertical falloff for the LED wash on the back of each compartment: bright under the strip, fading down. */
+export function washTexture() {
+  return canvasTexture('led-wash', 8, 256, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.18, 'rgba(255,255,255,0.55)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.14)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 8, 256);
+  });
 }

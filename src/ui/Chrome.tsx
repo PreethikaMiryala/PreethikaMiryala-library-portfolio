@@ -4,6 +4,9 @@ import { Sun, Moon, Volume2, VolumeX, List, X } from 'lucide-react';
 import { books, profile, contact, type BookId } from '../content';
 import { useLibrary } from '../store';
 import { playTick } from '../sound';
+import { SHELF_SPINES } from '../scene/layout';
+
+const SHELF_TITLES: Array<[string, string]> = SHELF_SPINES.map((b) => [b.key, b.title]);
 
 /* ───────────────────────────── Intro ───────────────────────────── */
 
@@ -221,43 +224,97 @@ export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId)
  * Custom cursor for fine pointers. It reads store state and never re-renders
  * React; classes are toggled directly on the element for speed.
  */
+/**
+ * Lamplight cursor, for fine pointers only. A warm dot sits exactly on the pointer;
+ * a thin ring trails it on a spring and opens over anything you can use, naming the
+ * book under it. A faint warm glow follows further behind, like light from a candle.
+ */
 export function Cursor() {
   useEffect(() => {
     if (!window.matchMedia('(pointer: fine)').matches) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = document.createElement('div');
     el.className = 'cursor';
-    el.innerHTML = '<span class="cursor__dot"></span><span class="cursor__ring"></span><span class="cursor__label"></span>';
-    el.style.opacity = '0';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML =
+      '<span class="cursor__glow"></span><span class="cursor__ring"><span class="cursor__label"></span></span><span class="cursor__dot"></span>';
     document.body.appendChild(el);
     document.body.classList.add('has-cursor');
+    const dot = el.querySelector('.cursor__dot') as HTMLElement;
+    const ring = el.querySelector('.cursor__ring') as HTMLElement;
+    const glow = el.querySelector('.cursor__glow') as HTMLElement;
+    const label = el.querySelector('.cursor__label') as HTMLElement;
 
-    let x = -100;
-    let y = -100;
+    const p = { x: -200, y: -200 };
+    const r = { x: -200, y: -200 };
+    const g = { x: -200, y: -200 };
+    let seen = false;
     let raf = 0;
+    let last = performance.now();
+
+    const titles = new Map(SHELF_TITLES);
+    const interactive = 'a, button, [role="button"], input, label, .index__item';
+
+    const state = () => {
+      const s = useLibrary.getState();
+      const book = s.mode === 'library' && !s.dragging && s.hovered ? titles.get(s.hovered) ?? null : null;
+      const native = document.body.style.cursor;
+      const hoverDom = !!(document.elementFromPoint(p.x, p.y) as Element | null)?.closest?.(interactive);
+      el.classList.toggle('cursor--book', !!book);
+      el.classList.toggle('cursor--drag', !!s.dragging);
+      el.classList.toggle('cursor--zoom', native === 'zoom-in');
+      el.classList.toggle('cursor--link', !book && (hoverDom || native === 'pointer'));
+      // The book's own hover card names it, so the cursor offers the action.
+      const text = s.dragging ? 'Move' : book ? 'Open' : native === 'zoom-in' ? 'Look' : '';
+      if (label.textContent !== text) label.textContent = text;
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      // Critically damped follow: the ring a touch behind the dot, the glow further back.
+      const kr = reduced ? 1 : 1 - Math.exp(-dt * 22);
+      const kg = reduced ? 1 : 1 - Math.exp(-dt * 7);
+      r.x += (p.x - r.x) * kr;
+      r.y += (p.y - r.y) * kr;
+      g.x += (p.x - g.x) * kg;
+      g.y += (p.y - g.y) * kg;
+      dot.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+      ring.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+      glow.style.transform = `translate3d(${g.x}px, ${g.y}px, 0)`;
+      state();
+      raf = requestAnimationFrame(tick);
+    };
+
     const move = (e: PointerEvent) => {
-      el.style.opacity = '1';
-      x = e.clientX;
-      y = e.clientY;
-      if (!raf) {
-        raf = requestAnimationFrame(() => {
-          el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-          raf = 0;
-        });
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (!seen) {
+        seen = true;
+        r.x = g.x = p.x;
+        r.y = g.y = p.y;
+        el.classList.add('is-visible');
       }
     };
-    const sync = () => {
-      const s = useLibrary.getState();
-      const label = el.querySelector('.cursor__label') as HTMLElement;
-      el.classList.toggle('cursor--hover', !!s.hovered && s.mode === 'library' && !s.dragging);
-      el.classList.toggle('cursor--drag', !!s.dragging);
-      label.textContent = s.dragging ? 'Move' : s.hovered && s.mode === 'library' ? 'Open' : '';
+    const down = () => el.classList.add('is-pressed');
+    const up = () => el.classList.remove('is-pressed');
+    const leave = () => {
+      seen = false;
+      el.classList.remove('is-visible');
     };
-    const unsub = useLibrary.subscribe(sync);
+
     window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('pointerdown', down, { passive: true });
+    window.addEventListener('pointerup', up, { passive: true });
+    document.documentElement.addEventListener('pointerleave', leave);
+    raf = requestAnimationFrame(tick);
 
     return () => {
       window.removeEventListener('pointermove', move);
-      unsub();
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      document.documentElement.removeEventListener('pointerleave', leave);
       cancelAnimationFrame(raf);
       el.remove();
       document.body.classList.remove('has-cursor');

@@ -4,7 +4,6 @@ import { useLibrary } from './store';
 import { playThud, setSoundMuted } from './sound';
 import { SHELF_KEYS, SHELF_SPINES, idOfKey } from './scene/layout';
 import { NotebookReader } from './reader/NotebookReader';
-import GlowCursor from './ui/GlowCursor';
 import { Cursor, Footer, Hud, Intro, IndexPanel, Masthead } from './ui/Chrome';
 
 // The 3D scene (Three.js, R3F, post-processing) is split out and loaded on demand.
@@ -109,7 +108,6 @@ export default function App() {
 
   const showScene = webgl === true && fontsReady;
   // Phones get a lighter trail so it does not wash over the shelf.
-  const glowNarrow = window.matchMedia('(max-width: 760px)').matches;
   const libraryVisible = mode === 'library' || mode === 'focus';
   const fallback = webgl === false;
 
@@ -119,20 +117,6 @@ export default function App() {
         <Suspense fallback={null}>
           <LibraryScene lite={lite} />
         </Suspense>
-      )}
-      {showScene && (
-        <GlowCursor
-          className="app-glow"
-          color="#e2b46a"
-          intensity={glowNarrow ? 0.4 : 1.1}
-          trailWidth={glowNarrow ? 2 : 3}
-          linger={glowNarrow ? 0.8 : 1.2}
-          glow={glowNarrow ? 0.5 : 1.1}
-          clickBurst
-          theme="dark"
-          quality="medium"
-          enabled={!active}
-        />
       )}
 
       {/* Tall, warm vignette behind the DOM layer so text stays readable */}

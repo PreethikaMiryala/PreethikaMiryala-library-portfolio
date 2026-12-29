@@ -68,7 +68,9 @@ src/
   store.ts            Zustand state (active book, mode, day/night, sound)
   scene/
     Scene.tsx         Canvas, camera rig + scroll dolly, IBL, HDR post-processing chain
-    Library.tsx       room, window, shelf, desk, lamp, candle, clock, plant, dust
+    Library.tsx       room, shelf, desk, pendant lamp, candle, clock, dust
+    Interior.tsx      beamed ceiling, arched window, wainscot, shelf LEDs, pothos, bookends, globe
+    materials.ts      shared varnished-walnut PBR material
     Book.tsx          book physics, hover, drag and pick
     layout.ts         deterministic shelf layout
     fx/
@@ -82,7 +84,7 @@ src/
   reader/
     NotebookReader.tsx  mounts the notebook for the open book
     notebookContent.ts  portfolio content laid out as notebook entries
-  ui/Chrome.tsx       intro, masthead, HUD, index, custom cursor
+  ui/Chrome.tsx       intro, masthead, HUD, index, lamplight cursor
   textures.ts         procedural walnut, spines, covers, sky, floor
   sound.ts            WebAudio effects (no audio files)
 ```

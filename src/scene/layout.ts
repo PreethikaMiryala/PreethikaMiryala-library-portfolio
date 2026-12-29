@@ -68,7 +68,7 @@ export function idOfKey(key: string): BookId {
 }
 
 /** Vintage dummy books: unlabelled, muted leather and cloth. No handlers, so they never open. */
-const DUMMY_COLORS = ['#5a3b28', '#2e3a4a', '#3f4a33', '#6b2f2a', '#4a3322', '#3a3328', '#564a3a'];
+const DUMMY_COLORS = ['#7a2a22', '#2b3d5e', '#2e4a35', '#5a3a24', '#6e4a2a', '#8a5a2e', '#3a2a20', '#5e2a2e'];
 
 /** Small seeded RNG so the shelf looks identical on every visit. */
 function rng(seed: number) {
@@ -91,7 +91,8 @@ function dummyBay(level: number, bay: number, rand: () => number, limitX?: numbe
   while (x < limit - 0.06) {
     const t = 0.06 + rand() * 0.1;
     if (x + t > limit) break;
-    const h = maxH * (0.65 + rand() * 0.35);
+    // Old bindings stand well below the shelf above, as on a real library shelf.
+    const h = maxH * (0.6 + rand() * 0.18);
     out.push({
       key: `dummy-${level}-${bay}-${n++}`,
       x: x + t / 2,

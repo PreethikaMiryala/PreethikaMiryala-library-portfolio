@@ -11,8 +11,12 @@ import { roomEnvironment } from './fx/pbr';
 import { installScroll, stepScroll } from './fx/scroll';
 
 /** Camera view of the clock face, which sits on the cabinet at (1.7, 4.83, -0.1). */
-const CLOCK_POS: [number, number, number] = [1.7, 4.83, 1.25];
-const CLOCK_LOOK: [number, number, number] = [1.7, 4.83, -0.1];
+/** Home view height and aim: high enough to show the beamed ceiling and the whole pendant. */
+const HOME_Y = 2.68;
+const LOOK_Y = 2.66;
+
+const CLOCK_POS: [number, number, number] = [1.55, 2.82, 1.05];
+const CLOCK_LOOK: [number, number, number] = [1.55, 2.82, 0.02];
 
 const NIGHT_AMBIENT = new THREE.Color('#3a2a20');
 const DAY_AMBIENT = new THREE.Color('#e9dcc2');
@@ -29,7 +33,7 @@ const DAY_SUN = new THREE.Color('#fff1d6');
 function CameraRig({ reduced }: { reduced: boolean }) {
   const { camera, pointer, size } = useThree();
   const home = useMemo(
-    () => ({ pos: new THREE.Vector3(0.6, 2.4, 9), look: new THREE.Vector3(0.4, 2.3, 0) }),
+    () => ({ pos: new THREE.Vector3(0.6, HOME_Y, 9), look: new THREE.Vector3(0.4, LOOK_Y, 0) }),
     [],
   );
   const cur = useRef({ pos: home.pos.clone(), look: home.look.clone() });
@@ -44,8 +48,8 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     const halfW = aspect > 1.3 ? 5.2 : 3.3;
     homeZ.current = Math.min(24, Math.max(9, halfW / (tanV * aspect)));
     if (useLibrary.getState().active === null) {
-      cur.current.pos.set(aspect > 1.3 ? 0.6 : 0.2, 2.4, homeZ.current);
-      cur.current.look.set(aspect > 1.3 ? 0.4 : 0, 2.3, 0);
+      cur.current.pos.set(aspect > 1.3 ? 0.6 : 0.2, HOME_Y, homeZ.current);
+      cur.current.look.set(aspect > 1.3 ? 0.4 : 0, LOOK_Y, 0);
     }
   }, [size.width, size.height, camera]);
 
@@ -64,8 +68,8 @@ function CameraRig({ reduced }: { reduced: boolean }) {
       } else {
         const aspect = size.width / size.height;
         aim(
-          [aspect > 1.3 ? 0.6 : 0.2, 2.4, homeZ.current],
-          [aspect > 1.3 ? 0.4 : 0, 2.3, 0],
+          [aspect > 1.3 ? 0.6 : 0.2, HOME_Y, homeZ.current],
+          [aspect > 1.3 ? 0.4 : 0, LOOK_Y, 0],
           dur,
         );
       }
@@ -110,10 +114,11 @@ function CameraRig({ reduced }: { reduced: boolean }) {
 function Lights() {
   const amb = useRef<THREE.AmbientLight>(null!);
   const win = useRef<THREE.DirectionalLight>(null!);
+  const fill = useRef<THREE.PointLight>(null!);
   const dayT = useRef(0);
   const winTarget = useMemo(() => {
     const o = new THREE.Object3D();
-    o.position.set(-1.5, 2.2, 1);
+    o.position.set(-4.6, 2.2, 1);
     return o;
   }, []);
 
@@ -131,8 +136,10 @@ function Lights() {
       amb.current.intensity = THREE.MathUtils.lerp(0.42, 0.6, t) + off * 0.6;
       amb.current.color.lerpColors(NIGHT_AMBIENT, DAY_AMBIENT, t).lerp(MOON_FILL, off * 0.85 * (1 - t));
     }
+    // Warm bounce light in the room, so the panelled walls and beamed ceiling read as in the reference.
+    if (fill.current) fill.current.intensity = THREE.MathUtils.lerp(2.6, 3.6, t) * (0.55 + 0.45 * litT.current);
     if (win.current) {
-      win.current.intensity = THREE.MathUtils.lerp(0.18, 0.6, t);
+      win.current.intensity = THREE.MathUtils.lerp(0.18, 0.42, t);
       win.current.color.lerpColors(NIGHT_MOON, DAY_SUN, t);
     }
   });
@@ -143,6 +150,7 @@ function Lights() {
       {/* Light entering through the window, from behind the back wall */}
       <directionalLight ref={win} position={[-4.6, 3.2, -7]} target={winTarget} intensity={0.18} color={NIGHT_MOON} />
       <primitive object={winTarget} />
+      <pointLight ref={fill} position={[-1.2, 3.9, 3.6]} color="#ffb47a" intensity={2.6} distance={16} decay={1.3} />
     </>
   );
 }
@@ -224,7 +232,7 @@ function PostFX() {
           <Bloom intensity={0.9} luminanceThreshold={1.0} luminanceSmoothing={0.15} mipmapBlur radius={0.72} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           <primitive object={grade} />
-          <Vignette eskil={false} offset={0.3} darkness={0.5} />
+          <Vignette eskil={false} offset={0.32} darkness={0.38} />
           <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.22} />
         </EffectComposer>
       )}
@@ -242,7 +250,7 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
     <Canvas
       shadows
       dpr={lite ? [1, 1] : [1, 2]}
-      camera={{ fov: 40, position: [0.6, 2.4, 9], near: 0.1, far: 60 }}
+      camera={{ fov: 40, position: [0.6, HOME_Y, 9], near: 0.1, far: 60 }}
       gl={{ antialias: !lite, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       style={{ position: 'fixed', inset: 0 }}
     >

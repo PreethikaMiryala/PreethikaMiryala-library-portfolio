@@ -9,14 +9,13 @@ import { playThud } from '../sound';
 import {
   floorTexture,
   glowTexture,
-  nightSkyTexture,
-  daySkyTexture,
   plasterTexture,
-  walnutTexture,
-  wallTexture,
+  ribbedGlassTexture,
 } from '../textures';
 import { pbrMaps } from './fx/pbr';
-import { leafGeometry, leafTextures, phyllotaxis, shadeGeometry, vaseGeometry } from './fx/geometry';
+import { useWood } from './materials';
+import { domeGeometry, leafGeometry, leafTextures, phyllotaxis } from './fx/geometry';
+import { ArchWindow, BookStack, Ceiling, CEILING_Y, FeatureNeighbours, Globe, Painting, Pothos, ShelfLights, Wainscot } from './Interior';
 import { VolumetricCone } from './fx/VolumetricCone';
 
 const PLACED = buildLayout();
@@ -24,29 +23,8 @@ const PLACED = buildLayout();
 /** Emissive colours above 1.0: in the half-float buffer these feed the HDR bloom. */
 const FLAME_HDR = new THREE.Color('#ffc46e');
 
-/** Height of the top of the crown moulding, where the clock and vase stand. */
-const CROWN_Y = SHELF.boardY[3] + 0.2;
 
 /* Shared palette and materials ─────────────────────────────────────── */
-
-/** Varnished walnut: colour, normal and roughness maps from one procedural texture, plus a clearcoat. */
-function useWood(rx: number, ry: number, color = '#ffffff') {
-  return useMemo(() => {
-    const map = walnutTexture(rx, ry);
-    const { normalMap, roughnessMap } = pbrMaps(`walnut-${rx}-${ry}`, map, 0.8, [0.6, 0.22]);
-    return new THREE.MeshPhysicalMaterial({
-      map,
-      color,
-      normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap,
-      roughness: 1,
-      metalness: 0,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.42,
-    });
-  }, [rx, ry, color]);
-}
 
 /* ─────────────────────────────── Room ─────────────────────────────── */
 
@@ -58,10 +36,9 @@ export function Room() {
     t.needsUpdate = true;
     return t;
   }, []);
-  const floorPbr = useMemo(() => pbrMaps('floor', floorTex, 1.1, [0.55, 0.3]), [floorTex]);
+  const floorPbr = useMemo(() => pbrMaps('floor', floorTex, 1.1, [0.86, 0.12]), [floorTex]);
   const plaster = useMemo(() => plasterTexture(), []);
   const plasterPbr = useMemo(() => pbrMaps('plaster', plaster, 1.6, [0.92, 0.05]), [plaster]);
-  const wall = useMemo(() => wallTexture(), []);
   const wallMat = useRef<THREE.MeshStandardMaterial>(null!);
 
   return (
@@ -76,129 +53,23 @@ export function Room() {
           roughnessMap={floorPbr.roughnessMap}
           roughness={1}
           metalness={0}
-          clearcoat={0.18}
-          clearcoatRoughness={0.6}
+          // Matte boards: the window light comes from behind the shelf toward the
+          // camera, so a glossy floor mirrors it back as a bright spot.
+          specularIntensity={0.25}
         />
       </mesh>
 
       {/* Back wall: plaster above, panelled wainscot below */}
       <mesh position={[0, 5, -1.2]} receiveShadow>
         <planeGeometry args={[30, 10]} />
-        <meshStandardMaterial ref={wallMat} map={plaster} normalMap={plasterPbr.normalMap} normalScale={[0.6, 0.6]} color="#d9c4a6" roughness={0.95} />
+        <meshStandardMaterial ref={wallMat} map={plaster} normalMap={plasterPbr.normalMap} normalScale={[0.6, 0.6]} color="#c49a74" roughness={0.95} />
       </mesh>
-      <mesh position={[0, 0.85, -1.19]} receiveShadow>
-        <planeGeometry args={[30, 1.7]} />
-        <meshStandardMaterial map={wall} color="#c8b194" roughness={0.85} />
-      </mesh>
-      {/* Wainscot cap rail */}
-      <mesh position={[0, 1.72, -1.15]} castShadow receiveShadow>
-        <boxGeometry args={[30, 0.08, 0.06]} />
-        <meshStandardMaterial color="#1f1712" roughness={0.5} />
-      </mesh>
-
-      <Window />
+      <Wainscot />
+      <Ceiling />
+      <ArchWindow />
       <PhotoFrame position={[4.6, 3.1, -1.16]} />
     </group>
   );
-}
-
-function Window() {
-  const night = useMemo(() => nightSkyTexture(), []);
-  const day = useMemo(() => daySkyTexture(), []);
-  const nightMat = useRef<THREE.MeshBasicMaterial>(null!);
-  const dayMat = useRef<THREE.MeshBasicMaterial>(null!);
-  const moon = useRef<THREE.Mesh>(null!);
-  const frame = useWood(1, 1, '#5a3a26');
-  const W = 1.5;
-  const H = 2.15;
-  const x = -4.6;
-  const y = 2.7;
-  const z = -1.17;
-
-  useFrame(() => {
-    const dayT = useLibrary.getState().night ? 0 : 1;
-    const k = 0.08;
-    if (nightMat.current) nightMat.current.opacity += (1 - dayT - nightMat.current.opacity) * k;
-    if (dayMat.current) dayMat.current.opacity += (dayT - dayMat.current.opacity) * k;
-    if (moon.current) moon.current.visible = dayT < 0.5;
-  });
-
-  return (
-    <group position={[x, y, z]}>
-      {/* Glass: night sky plus day sky, cross-faded by the day/night toggle */}
-      <mesh position={[0, 0, 0.01]}>
-        <planeGeometry args={[W, H]} />
-        <meshBasicMaterial ref={nightMat} map={night} transparent opacity={1} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, 0.011]}>
-        <planeGeometry args={[W, H]} />
-        <meshBasicMaterial ref={dayMat} map={day} transparent opacity={0} toneMapped={false} />
-      </mesh>
-      {/* Moon */}
-      <mesh ref={moon} position={[0.28, 0.55, 0.02]}>
-        <sphereGeometry args={[0.13, 32, 32]} />
-        <meshBasicMaterial color="#f4ecd6" toneMapped={false} />
-      </mesh>
-      <mesh position={[0.28, 0.55, 0.019]}>
-        <circleGeometry args={[0.32, 32]} />
-        <meshBasicMaterial color="#cfd9ff" transparent opacity={0.12} depthWrite={false} toneMapped={false} />
-      </mesh>
-      {/* Frame */}
-      <mesh position={[0, H / 2 + 0.06, 0.05]} material={frame} castShadow>
-        <boxGeometry args={[W + 0.3, 0.12, 0.12]} />
-      </mesh>
-      <mesh position={[0, -H / 2 - 0.06, 0.05]} material={frame} castShadow>
-        <boxGeometry args={[W + 0.3, 0.12, 0.12]} />
-      </mesh>
-      <mesh position={[-W / 2 - 0.06, 0, 0.05]} material={frame} castShadow>
-        <boxGeometry args={[0.12, H, 0.12]} />
-      </mesh>
-      <mesh position={[W / 2 + 0.06, 0, 0.05]} material={frame} castShadow>
-        <boxGeometry args={[0.12, H, 0.12]} />
-      </mesh>
-      {/* Mullions */}
-      <mesh position={[0, 0, 0.05]} material={frame}>
-        <boxGeometry args={[0.05, H, 0.06]} />
-      </mesh>
-      <mesh position={[0, 0.2, 0.05]} material={frame}>
-        <boxGeometry args={[W, 0.05, 0.06]} />
-      </mesh>
-      {/* Sill */}
-      <mesh position={[0, -H / 2 - 0.16, 0.2]} material={frame} castShadow receiveShadow>
-        <boxGeometry args={[W + 0.5, 0.06, 0.4]} />
-      </mesh>
-      <Stars w={W} h={H} />
-    </group>
-  );
-}
-
-function Stars({ w, h }: { w: number; h: number }) {
-  const geometry = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    const n = 90;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * w * 0.9;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * h * 0.9;
-      pos[i * 3 + 2] = 0.03;
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    return g;
-  }, [w, h]);
-  const mat = useMemo(
-    () =>
-      new THREE.PointsMaterial({
-        color: '#fff2d6',
-        size: 0.022,
-        transparent: true,
-        opacity: 0.9,
-        map: glowTexture(),
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    [],
-  );
-  return <points geometry={geometry} material={mat} />;
 }
 
 /** Photo in a wooden frame with a small brass picture light. Clicking opens About Me. */
@@ -272,7 +143,7 @@ function PhotoFrame({ position }: { position: [number, number, number] }) {
 /* ─────────────────────────────── Shelf ────────────────────────────── */
 
 export function Shelf() {
-  const wood = useWood(2, 3, '#ffffff');
+  const wood = useWood(2, 3, '#d49a6a');
   const boardH = SHELF.boardT;
   const width = SHELF.xMax - SHELF.xMin;
   const depth = SHELF.zFront - SHELF.zBack;
@@ -313,6 +184,7 @@ export function Shelf() {
         <boxGeometry args={[width + 0.1, 0.14, depth + 0.02]} />
       </mesh>
 
+      <ShelfLights />
       {PLACED.map((b) => (
         <Book key={b.key} data={b} />
       ))}
@@ -321,108 +193,73 @@ export function Shelf() {
   );
 }
 
-/** Non-book objects on the shelves and desk. */
+/** Non-book objects on the shelves, arranged after the reference shelf. */
 function Objects() {
-  const wood = useWood(1, 1, '#5a3a26');
   const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.32 }), []);
-  const cardboard = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b89a6e', roughness: 0.95 }), []);
   const cream = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.9 }), []);
-  const ceramic = useMemo(
-    () => new THREE.MeshPhysicalMaterial({ color: '#23302b', roughness: 0.35, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    [],
-  );
+  const terracotta = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b5653d', roughness: 0.85 }), []);
   // Leaf cards: colour + cut-out alpha + vein normals. alphaTest also cuts the shadow to the leaf shape.
   const leaf = useMemo(() => {
     const { map, alphaMap, normalMap } = leafTextures();
-    return new THREE.MeshStandardMaterial({ map, alphaMap, normalMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55 });
+    return new THREE.MeshStandardMaterial({ map, alphaMap, normalMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, color: '#b8d39a' });
   }, []);
-  const leafGeo = useMemo(() => leafGeometry(), []);
+  const leafGeo = useMemo(() => leafGeometry(0.2, 0.09, 0.2, 0.5), []);
   const leaves = useMemo(() => phyllotaxis(22), []);
-  const vaseGeo = useMemo(() => vaseGeometry(), []);
 
   const baseL0 = LEVEL_BASE[0];
   const baseL1 = LEVEL_BASE[1];
 
   return (
     <group>
-      {/* Cardboard box on the bottom shelf, right bay */}
-      <mesh position={[2.66, baseL0 + 0.2, -0.02]} material={cardboard} castShadow receiveShadow>
-        <boxGeometry args={[0.92, 0.4, 0.78]} />
-      </mesh>
-      <mesh position={[2.66, baseL0 + 0.405, -0.02]} material={cardboard}>
-        <boxGeometry args={[0.93, 0.01, 0.79]} />
-      </mesh>
+      {/* Top row, left bay: pothos, bookends, the feature books and their neighbours */}
+      <Pothos position={[-2.62, baseL1, 0.02]} />
+      <FeatureNeighbours />
 
-      {/* Picture leaning on the middle shelf, right bay */}
-      <group position={[2.35, baseL1 + 0.42, -0.2]} rotation={[0, 0, -0.08]}>
-        <mesh material={wood} castShadow>
-          <boxGeometry args={[0.5, 0.7, 0.05]} />
+      {/* Top row, right bay: clock on a stack of books, a painting, a succulent */}
+      <BookStack
+        x={1.55}
+        y={baseL1}
+        books={[
+          ['#5a3a24', 0.09, 0.5],
+          ['#2e4a35', 0.08, 0.46],
+          ['#7a2a22', 0.07, 0.42],
+        ]}
+      />
+      <Clock position={CLOCK_AT} scale={0.5} brass={brass} cream={cream} />
+      <Painting position={[2.28, baseL1 + 0.33, -0.18]} />
+      <group position={[2.86, baseL1, 0]}>
+        <mesh position={[0, 0.12, 0]} material={terracotta} castShadow receiveShadow>
+          <cylinderGeometry args={[0.13, 0.1, 0.24, 24]} />
         </mesh>
-        <mesh position={[0, 0, 0.03]}>
-          <planeGeometry args={[0.4, 0.6]} />
-          <meshStandardMaterial color="#d8c9a6" roughness={0.9} />
+        <mesh position={[0, 0.245, 0]} material={terracotta}>
+          <cylinderGeometry args={[0.145, 0.14, 0.03, 24]} />
         </mesh>
-      </group>
-
-      {/* Stack of three flat books, right bay middle shelf */}
-      {(() => {
-        const stack: Array<[string, number]> = [
-          ['#6b3b26', 0.12],
-          ['#2d3a2e', 0.1],
-          ['#c8b48a', 0.09],
-        ];
-        let y = baseL1;
-        return stack.map(([color, h], i) => {
-          const cy = y + h / 2;
-          y += h;
-          return (
-            <mesh key={`stack${i}`} position={[1.55, cy, -0.02]} castShadow receiveShadow>
-              <boxGeometry args={[0.46, h, 0.6]} />
-              <meshStandardMaterial color={color} roughness={0.7} />
-            </mesh>
-          );
-        });
-      })()}
-
-      {/* Clock on top of the cabinet, as in the reference. Hover to zoom in. */}
-      <Clock position={[1.7, CROWN_Y + 0.4, -0.1]} brass={brass} cream={cream} />
-
-      {/* Plant on the top shelf, right bay */}
-      <group position={[2.85, baseL1, 0]}>
-        <mesh position={[0, 0.16, 0]} castShadow>
-          <cylinderGeometry args={[0.16, 0.12, 0.3, 24]} />
-          <meshStandardMaterial color="#7a4a2e" roughness={0.8} />
-        </mesh>
-        {/* Procedural plant: leaf cards set out by the golden angle */}
+        {/* Procedural succulent: upright leaf cards set out by the golden angle */}
         {leaves.map((l, i) => (
-          <group key={`leaf${i}`} position={[0, l.y, 0]} rotation={[0, l.yaw, 0]}>
-            <mesh geometry={leafGeo} material={leaf} rotation={[l.pitch, 0, 0]} scale={l.scale} castShadow receiveShadow />
+          <group key={`leaf${i}`} position={[0, 0.22, 0]} rotation={[0, l.yaw, 0]}>
+            <mesh geometry={leafGeo} material={leaf} rotation={[l.pitch * 0.55, 0, 0]} scale={l.scale * 1.1} castShadow receiveShadow />
           </group>
         ))}
       </group>
 
-      {/* Vase with reeds on top of the cabinet, left of the clock */}
-      <group position={[-1.7, CROWN_Y, -0.1]} scale={0.7}>
-        {/* Lathed from a spline profile */}
-        <mesh geometry={vaseGeo} castShadow receiveShadow material={ceramic} />
-        {Array.from({ length: 9 }).map((_, i) => {
-          const a = (i / 9) * Math.PI * 2;
-          const tilt = 0.12 + (i % 3) * 0.04;
-          return (
-            <mesh key={`reed${i}`} position={[Math.cos(a) * 0.05, 0.9, Math.sin(a) * 0.05]} rotation={[Math.sin(a) * tilt, 0, -Math.cos(a) * tilt]} castShadow>
-              <cylinderGeometry args={[0.008, 0.008, 0.78, 6]} />
-              <meshStandardMaterial color="#c7a878" roughness={0.9} />
-            </mesh>
-          );
-        })}
-      </group>
-
-      {/* Lamp shade halo is handled in Lamp */}
+      {/* Bottom row, right end: a globe on a stack of books */}
+      <BookStack
+        x={2.72}
+        y={baseL0}
+        books={[
+          ['#6e4a2a', 0.13, 0.66],
+          ['#7a2a22', 0.11, 0.6],
+        ]}
+      />
+      <Globe position={[2.72, baseL0 + 0.24, 0.02]} scale={1.15} />
     </group>
   );
 }
 
-function Clock({ position, brass, cream }: { position: [number, number, number]; brass: THREE.Material; cream: THREE.Material }) {
+/** Where the clock stands: on the book stack in the right bay of the top row. */
+const CLOCK_AT: [number, number, number] = [1.55, LEVEL_BASE[1] + 0.24 + 0.205, 0.02];
+
+function Clock({ position, scale = 1, brass, cream }: { position: [number, number, number]; scale?: number; brass: THREE.Material; cream: THREE.Material }) {
   const hourHand = useRef<THREE.Mesh>(null!);
   const minuteHand = useRef<THREE.Mesh>(null!);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1f17', roughness: 0.6 }), []);
@@ -441,7 +278,7 @@ function Clock({ position, brass, cream }: { position: [number, number, number];
   };
 
   return (
-    <group position={position}>
+    <group position={position} scale={scale}>
       <group onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
       {/* Base */}
       <mesh position={[0, -0.36, 0]} castShadow material={dark}>
@@ -535,16 +372,6 @@ export function Desk() {
         <CandleFlame />
       </group>
 
-      {/* Globe on a brass stand */}
-      <group position={[5.35, y, 0.45]}>
-        <mesh position={[0, 0.04, 0]} material={brass}>
-          <cylinderGeometry args={[0.1, 0.12, 0.08, 32]} />
-        </mesh>
-        <mesh position={[0, 0.22, 0]} castShadow>
-          <sphereGeometry args={[0.16, 48, 36]} />
-          <meshStandardMaterial color="#8c6a43" roughness={0.6} />
-        </mesh>
-      </group>
     </group>
   );
 }
@@ -579,18 +406,35 @@ function CandleFlame() {
 
 /* ─────────────────────────────── Lamp ─────────────────────────────── */
 
-const LAMP_INNER = new THREE.Color('#ffcf8a');
+const LAMP_INNER = new THREE.Color('#ffc477');
 const LAMP_BULB = new THREE.Color('#fff1cf');
 
+/** Height of the dome's centre. The stem runs from its brass fitter up to the ceiling. */
+const LAMP_Y = 5.02;
+
 export function Lamp() {
-  const shadeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.5, side: THREE.DoubleSide }), []);
-  // Emissive materials: the bulb runs well above 1.0 (HDR) so it blooms; the inside of the shade glows softly.
-  const innerMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#000000', emissive: LAMP_INNER, emissiveIntensity: 1.4, side: THREE.DoubleSide, roughness: 1 }),
-    [],
+  // Ribbed glass dome, lit from inside: emissive flutes (HDR at full brightness), see-through-ish inside.
+  const ribs = useMemo(() => ribbedGlassTexture(), []);
+  const ribNormal = useMemo(() => pbrMaps('ribs', ribs, 2.2, [0.25, 0.1]).normalMap, [ribs]);
+  const glassMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: '#f1d6a2',
+        map: ribs,
+        normalMap: ribNormal,
+        emissive: LAMP_INNER,
+        emissiveMap: ribs,
+        emissiveIntensity: 1.4,
+        roughness: 0.3,
+        clearcoat: 1,
+        clearcoatRoughness: 0.1,
+        side: THREE.DoubleSide,
+      }),
+    [ribs, ribNormal],
   );
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8893f', metalness: 1, roughness: 0.3 }), []);
   const bulbMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#000000', emissive: LAMP_BULB, emissiveIntensity: 9, roughness: 1 }), []);
-  const shadeGeo = useMemo(() => shadeGeometry(), []);
+  const domeGeo = useMemo(() => domeGeometry(), []);
   const cordMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8dfcc', roughness: 0.8 }), []);
   const tassel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe3c8', roughness: 0.9 }), []);
   const halo = useMemo(() => glowTexture(), []);
@@ -600,6 +444,8 @@ export function Lamp() {
   const cord = useRef<THREE.Group>(null!);
   const target = useMemo(() => new THREE.Object3D(), []);
   const lit = useRef(1);
+  const stemTop = CEILING_Y - 0.02;
+  const stemBottom = LAMP_Y + 0.32;
 
   useFrame((_, dt) => {
     const st = useLibrary.getState();
@@ -609,8 +455,8 @@ export function Lamp() {
     const L = lit.current * dim;
     if (spot.current) spot.current.intensity = 120 * L;
     if (point.current) point.current.intensity = 6 * L;
-    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.22 * L;
-    innerMat.emissiveIntensity = 0.12 + 1.3 * lit.current;
+    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.18 * L;
+    glassMat.emissiveIntensity = 0.06 + 1.05 * lit.current;
     bulbMat.emissiveIntensity = 0.3 + 8.7 * lit.current;
   });
 
@@ -625,42 +471,54 @@ export function Lamp() {
 
   return (
     <group>
-      {/* Cable */}
-      <mesh position={[0, 7.4, 1.2]}>
-        <cylinderGeometry args={[0.012, 0.012, 4.2, 6]} />
-        <meshStandardMaterial color="#120d0a" />
+      {/* Ceiling canopy and brass stem */}
+      <mesh position={[0, CEILING_Y - 0.03, 1.2]} material={brass}>
+        <cylinderGeometry args={[0.1, 0.12, 0.05, 32]} />
       </mesh>
-      {/* Shade: wide at the bottom, narrow at the top */}
-      <group position={[0, 5.2, 1.2]}>
-        {/* Lathed shade with a rolled lip and collar */}
-        <mesh geometry={shadeGeo} material={shadeMat} castShadow />
-        <mesh geometry={shadeGeo} material={innerMat} scale={[0.97, 0.97, 0.97]} position={[0, -0.01, 0]} />
-        <mesh position={[0, -0.2, 0]} material={bulbMat}>
-          <sphereGeometry args={[0.08, 24, 18]} />
+      <mesh position={[0, (stemTop + stemBottom) / 2, 1.2]} material={brass}>
+        <cylinderGeometry args={[0.011, 0.011, stemTop - stemBottom, 10]} />
+      </mesh>
+      <group position={[0, LAMP_Y, 1.2]}>
+        {/* Brass fitter: a stepped cap over the neck of the glass */}
+        <mesh position={[0, 0.3, 0]} material={brass} castShadow>
+          <cylinderGeometry args={[0.035, 0.05, 0.06, 24]} />
         </mesh>
-        <sprite ref={haloRef} scale={[2.4, 2.4, 1]} position={[0, -0.2, 0]}>
-          <spriteMaterial map={halo} color="#ffb866" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <mesh position={[0, 0.255, 0]} material={brass} castShadow>
+          <cylinderGeometry args={[0.07, 0.085, 0.04, 32]} />
+        </mesh>
+        {/* Lathed ribbed-glass dome with a brass rim band */}
+        <mesh geometry={domeGeo} material={glassMat} />
+        <mesh position={[0, -0.158, 0]} rotation={[Math.PI / 2, 0, 0]} material={brass}>
+          <torusGeometry args={[0.443, 0.012, 8, 96]} />
+        </mesh>
+        <mesh position={[0, -0.02, 0]} material={bulbMat}>
+          <sphereGeometry args={[0.07, 24, 18]} />
+        </mesh>
+        <sprite ref={haloRef} scale={[2.2, 2.2, 1]} position={[0, -0.05, 0]}>
+          <spriteMaterial map={halo} color="#ffb866" transparent opacity={0.18} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
-        <pointLight ref={point} position={[0, -0.25, 0]} color="#ffbe72" intensity={6} distance={9} decay={2} />
-        {/* Volumetric shaft of light under the shade */}
-        <VolumetricCone lit={() => lit.current * (useLibrary.getState().night ? 1 : 0.35)} />
+        <pointLight ref={point} position={[0, -0.05, 0]} color="#ffbe72" intensity={6} distance={9} decay={2} />
+        {/* Volumetric shaft of light under the dome */}
+        <group position={[0, 0.12, 0]}>
+          <VolumetricCone lit={() => lit.current * (useLibrary.getState().night ? 1 : 0.35)} />
+        </group>
 
-        {/* Pull-cord and tassel, hanging from the shade rim. Click the tassel to switch the lamp. */}
-        <group ref={cord} position={[0, -0.31, 0]}>
-          <mesh position={[0, -0.12, 0]} material={cordMat}>
-            <cylinderGeometry args={[0.005, 0.005, 0.24, 6]} />
+        {/* Pull-cord and tassel, hanging from the rim. Click the tassel to switch the lamp. */}
+        <group ref={cord} position={[0.3, -0.17, 0.2]}>
+          <mesh position={[0, -0.1, 0]} material={cordMat}>
+            <cylinderGeometry args={[0.004, 0.004, 0.2, 6]} />
           </mesh>
           <group
-            position={[0, -0.28, 0]}
+            position={[0, -0.23, 0]}
             onPointerDown={pull}
             onPointerOver={() => (document.body.style.cursor = 'pointer')}
             onPointerOut={() => (document.body.style.cursor = '')}
           >
             <mesh material={tassel} castShadow>
-              <sphereGeometry args={[0.028, 16, 12]} />
+              <sphereGeometry args={[0.022, 16, 12]} />
             </mesh>
-            <mesh position={[0, -0.055, 0]} material={tassel}>
-              <cylinderGeometry args={[0.02, 0.012, 0.07, 12]} />
+            <mesh position={[0, -0.045, 0]} material={tassel}>
+              <cylinderGeometry args={[0.016, 0.01, 0.06, 12]} />
             </mesh>
             {/* A wider invisible target so the tassel is easy to hit */}
             <mesh position={[0, -0.03, 0]}>
@@ -673,7 +531,7 @@ export function Lamp() {
       <primitive object={target} position={[0, 2.1, 0]} />
       <spotLight
         ref={spot}
-        position={[0, 5.0, 1.2]}
+        position={[0, LAMP_Y - 0.06, 1.2]}
         target={target}
         angle={0.95}
         penumbra={0.9}

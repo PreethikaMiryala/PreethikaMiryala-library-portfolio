@@ -58,6 +58,43 @@ export function vaseGeometry() {
  * One leaf card: a plane curled along its length and cupped across its width,
  * pivoting at the stem (origin at the bottom centre).
  */
+/** A glazed plant pot: a flared bowl with a rolled rim. */
+export function potGeometry() {
+  const pts = profile([
+    [0.0, 0.0],
+    [0.09, 0.0],
+    [0.105, 0.015],
+    [0.13, 0.12],
+    [0.15, 0.2],
+    [0.158, 0.225],
+    [0.152, 0.24],
+    [0.14, 0.235],
+  ]);
+  const g = new THREE.LatheGeometry(pts, 48);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Glass pendant dome (holophane style): a bell that flares to an open rim.
+ * y runs from the fitter at +0.24 down to the rim at -0.15.
+ */
+export function domeGeometry() {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = i / 28;
+    const a = t * Math.PI * 0.5;
+    const r = 0.06 + 0.37 * Math.sin(a) + 0.01 * Math.sin(t * Math.PI);
+    const y = 0.24 - 0.36 * (1 - Math.cos(a)) - 0.03 * t;
+    pts.push(new THREE.Vector2(r, y));
+  }
+  // Short flared skirt at the rim
+  pts.push(new THREE.Vector2(0.44, -0.16), new THREE.Vector2(0.445, -0.165));
+  const g = new THREE.LatheGeometry(pts, 96);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function leafGeometry(len = 0.32, wid = 0.13, curl = 0.5, cup = 0.35) {
   const g = new THREE.PlaneGeometry(wid, len, 6, 12);
   g.translate(0, len / 2, 0);
