@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { EffectComposer, Bloom, Vignette, GodRays, ToneMapping, Noise } from '@react-three/postprocessing';
-import { BlendFunction, KernelSize, ToneMappingMode } from 'postprocessing';
+import { EffectComposer, Bloom, Vignette, ToneMapping, Noise } from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Room, Shelf, Desk, Lamp, Dust } from './Library';
@@ -198,7 +198,7 @@ function Environment() {
 
 /**
  * HDR pipeline, in a half-float buffer:
- *   motion blur → god rays (volumetric window light) → HDR bloom (only values above 1.0)
+ *   motion blur → HDR bloom (only values above 1.0)
  *   → ACES tone mapping → colour grade (lift/gamma/gain, split tone) → vignette → film grain
  */
 function PostFX() {
@@ -206,8 +206,6 @@ function PostFX() {
   const reduced = useLibrary((s) => s.reducedMotion);
   const motion = useMemo(() => new MotionBlurEffect(camera, { samples: 10, shutter: 0.55 }), [camera]);
   const grade = useMemo(() => new ColorGradeEffect(), []);
-  const sun = useRef<THREE.Mesh>(null!);
-  const sunMat = useRef<THREE.MeshBasicMaterial>(null!);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   useEffect(() => {
@@ -217,23 +215,12 @@ function PostFX() {
     motion.dispose();
     grade.dispose();
   }, [motion, grade]);
-  useFrame(() => {
-    const st = useLibrary.getState();
-    // Cool moonlight at night, warm daylight by day.
-    if (sunMat.current) sunMat.current.color.lerp(st.night ? MOON_SHAFT : SUN_SHAFT, 0.05);
-  });
 
   return (
     <>
-      {/* Light source for the god rays: the window pane, just in front of the glass */}
-      <mesh ref={sun} position={[-4.6, 2.7, -1.13]}>
-        <planeGeometry args={[1.5, 2.15]} />
-        <meshBasicMaterial ref={sunMat} color={MOON_SHAFT} transparent opacity={0.16} depthWrite={false} toneMapped={false} />
-      </mesh>
       {ready && (
-        <EffectComposer ref={devComposer} multisampling={0} enableNormalPass={false} autoClear={false}>
+        <EffectComposer ref={devComposer} multisampling={0} enableNormalPass={false}>
           <primitive object={motion} />
-          <GodRays sun={sun} samples={48} density={0.94} decay={0.93} weight={0.3} exposure={0.3} clampMax={1} blur kernelSize={KernelSize.SMALL} />
           <Bloom intensity={0.9} luminanceThreshold={1.0} luminanceSmoothing={0.15} mipmapBlur radius={0.72} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           <primitive object={grade} />
@@ -245,8 +232,6 @@ function PostFX() {
   );
 }
 
-const MOON_SHAFT = new THREE.Color('#9fb6ff');
-const SUN_SHAFT = new THREE.Color('#ffd9a0');
 
 /* ───────────────────────── Scene ───────────────────────── */
 

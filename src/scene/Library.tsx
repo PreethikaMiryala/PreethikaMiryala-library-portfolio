@@ -22,7 +22,6 @@ import { VolumetricCone } from './fx/VolumetricCone';
 const PLACED = buildLayout();
 
 /** Emissive colours above 1.0: in the half-float buffer these feed the HDR bloom. */
-const MOON_HDR = new THREE.Color('#f4ecd6').multiplyScalar(2.6);
 const FLAME_HDR = new THREE.Color('#ffc46e');
 
 /** Height of the top of the crown moulding, where the clock and vase stand. */
@@ -77,8 +76,8 @@ export function Room() {
           roughnessMap={floorPbr.roughnessMap}
           roughness={1}
           metalness={0}
-          clearcoat={0.5}
-          clearcoatRoughness={0.3}
+          clearcoat={0.18}
+          clearcoatRoughness={0.6}
         />
       </mesh>
 
@@ -138,8 +137,7 @@ function Window() {
       {/* Moon */}
       <mesh ref={moon} position={[0.28, 0.55, 0.02]}>
         <sphereGeometry args={[0.13, 32, 32]} />
-        {/* HDR: brighter than white, so only the moon passes the bloom threshold */}
-        <meshBasicMaterial color={MOON_HDR} toneMapped={false} />
+        <meshBasicMaterial color="#f4ecd6" toneMapped={false} />
       </mesh>
       <mesh position={[0.28, 0.55, 0.019]}>
         <circleGeometry args={[0.32, 32]} />
