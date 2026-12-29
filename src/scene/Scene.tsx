@@ -4,9 +4,6 @@ import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Room, Shelf, Desk, Lamp, Dust } from './Library';
-import { PhysicalBook } from './PhysicalBook';
-import { readingDistance, BOOK } from './bookPose';
-import { bookRig } from './bookRig';
 import { useLibrary } from '../store';
 
 /** Camera view of the clock face, which sits on the cabinet at (1.7, 4.83, -0.1). */
@@ -56,8 +53,7 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     };
     const apply = (st: ReturnType<typeof useLibrary.getState>) => {
       const dur = reduced ? 0.01 : 1.4;
-      // While a book is out, the camera follows bookRig.p in the frame loop (see below).
-      if (st.active !== null) return;
+      // While a notebook is open the camera rests on the shelf view behind the desk.
       if (st.focus === 'clock') {
         aim(CLOCK_POS, CLOCK_LOOK, reduced ? 0.01 : 0.7);
       } else {
@@ -70,7 +66,7 @@ function CameraRig({ reduced }: { reduced: boolean }) {
       }
     };
     return useLibrary.subscribe((state, prev) => {
-      if (state.active !== prev.active || state.focus !== prev.focus || state.bookPhase !== prev.bookPhase) apply(state);
+      if (state.active !== prev.active || state.focus !== prev.focus) apply(state);
     });
     // size is read at call time; it is stable for the life of the rig
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,18 +74,6 @@ function CameraRig({ reduced }: { reduced: boolean }) {
 
   useFrame(() => {
     const st = useLibrary.getState();
-    if (st.active !== null) {
-      // Lockstep with the book: the camera moves from the shelf view to the reading view
-      // using the same progress value as the book's own pull, so they never drift apart.
-      const aspect = size.width / size.height;
-      const t = bookRig.p;
-      const D = readingDistance(aspect);
-      const [cx, cy, cz] = BOOK.CENTER;
-      const hx = aspect > 1.3 ? 0.6 : 0.2;
-      const hlx = aspect > 1.3 ? 0.4 : 0;
-      cur.current.pos.set(hx + (cx - hx) * t, 2.4 + (cy - 2.4) * t, homeZ.current + (cz + D - homeZ.current) * t);
-      cur.current.look.set(hlx + (cx - hlx) * t, 2.3 + (cy - 2.3) * t, 0 + (cz - 0) * t);
-    }
     const px = reduced || st.mode !== 'library' ? 0 : pointer.x;
     const py = reduced || st.mode !== 'library' ? 0 : pointer.y;
     camera.position.set(cur.current.pos.x + px * 0.25, cur.current.pos.y + py * 0.12, cur.current.pos.z);
@@ -162,7 +146,6 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       <Shelf />
       <Desk />
       <Lamp />
-      <PhysicalBook />
       <Dust count={lite ? 60 : 180} />
       <CameraRig reduced={reduced} />
       {!lite && (

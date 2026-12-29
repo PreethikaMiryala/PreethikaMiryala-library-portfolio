@@ -1,0 +1,777 @@
+/* ──────────────────────────────────────────────────────────────
+   Pocket notebook: desk, shut book, flat open book, cover faces,
+   pages and the page-turn layer. Page sizes use --u = W / 100.
+   ────────────────────────────────────────────────────────────── */
+
+#desk {
+  --u: 10px;
+  --ink: #1d2440;
+  --red: #9c2f28;
+  --cream: #f3ead6;
+  --cv-base: #1c1d22;
+  --cv-hi: #30323a;
+  --cv-lo: #0b0c0f;
+  --cv-band: #101013;
+  --cv-ink: #ece5d2;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  cursor: auto;
+  color: var(--ink);
+  font-family: Mansalva, "Segoe Print", cursive;
+  background:
+    radial-gradient(120% 85% at 50% 42%, #0e131e 0%, #080b13 52%, #05070c 100%);
+  animation: nb-in 0.35s ease-out both;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#desk::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+#desk.is-leaving {
+  animation: nb-out 0.26s ease-in both;
+}
+
+@keyframes nb-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nb-out {
+  to { opacity: 0; }
+}
+
+#desk.is-moving #book,
+#desk.is-moving #flat,
+#desk.is-moving .nb-tools {
+  pointer-events: none !important;
+}
+
+#dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── The shut book ── */
+#book {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+  outline: none;
+}
+
+#book.hit {
+  cursor: pointer;
+}
+
+#book:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border: 2px solid rgba(231, 207, 154, 0.7);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+#lift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+#lift canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#stamp,
+#stampFlat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 500px;
+  height: 90px;
+  transform-origin: 0 0;
+  font-family: Mansalva, cursive;
+  font-size: 62px;
+  line-height: 90px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--cv-ink);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.9;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* ── The flat open book ── */
+#flat {
+  position: absolute;
+  perspective: 2600px;
+  pointer-events: none;
+  outline: none;
+}
+
+#base,
+#tailShut,
+#leaf,
+#front,
+#back,
+#turn,
+#tDrop,
+#tCast,
+#tCurl {
+  position: absolute;
+  inset: 0;
+}
+
+#base {
+  clip-path: inset(0 0 0 50%);
+  z-index: 1;
+}
+
+#leaf {
+  z-index: 2;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+}
+
+#front,
+#back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+#back {
+  transform: rotateY(180deg);
+}
+
+#tailShut {
+  z-index: 3;
+}
+
+#turn {
+  z-index: 4;
+  display: none;
+}
+
+#pre {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Cover boards of the open book: the cover material shows as a rim round the pages. */
+.board {
+  position: absolute;
+  pointer-events: auto;
+  background:
+    var(--grain),
+    linear-gradient(180deg, var(--cv-hi), var(--cv-base) 40%, var(--cv-lo));
+  box-shadow:
+    0 calc(var(--u) * 0.9) calc(var(--u) * 2.4) rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.board.r {
+  border-radius: 0 calc(var(--u) * 2.6) calc(var(--u) * 2.6) 0;
+}
+
+.board.l {
+  border-radius: calc(var(--u) * 2.6) 0 0 calc(var(--u) * 2.6);
+}
+
+/* Page block: stacked sheet edges peeking out under the top page. */
+.block {
+  position: absolute;
+  background: #e8dfc9;
+}
+
+.block.r {
+  --s: var(--stackR, 1);
+  border-radius: 0 calc(var(--u) * 2.4) calc(var(--u) * 2.4) 0;
+  box-shadow:
+    calc(var(--u) * 0.14 * var(--s)) calc(var(--u) * 0.04 * var(--s)) 0 #dcd2ba,
+    calc(var(--u) * 0.28 * var(--s)) calc(var(--u) * 0.08 * var(--s)) 0 #eae2cd,
+    calc(var(--u) * 0.42 * var(--s)) calc(var(--u) * 0.12 * var(--s)) 0 #d6cbb1,
+    calc(var(--u) * 0.56 * var(--s)) calc(var(--u) * 0.16 * var(--s)) 0 #e6ddc6,
+    calc(var(--u) * 0.66 * var(--s)) calc(var(--u) * 0.2 * var(--s)) 2px rgba(0, 0, 0, 0.35);
+}
+
+.block.l {
+  --s: var(--stackL, 0.35);
+  border-radius: calc(var(--u) * 2.4) 0 0 calc(var(--u) * 2.4);
+  box-shadow:
+    calc(var(--u) * -0.14 * var(--s)) calc(var(--u) * 0.04 * var(--s)) 0 #dcd2ba,
+    calc(var(--u) * -0.28 * var(--s)) calc(var(--u) * 0.08 * var(--s)) 0 #eae2cd,
+    calc(var(--u) * -0.42 * var(--s)) calc(var(--u) * 0.12 * var(--s)) 0 #d6cbb1,
+    calc(var(--u) * -0.56 * var(--s)) calc(var(--u) * 0.16 * var(--s)) 0 #e6ddc6,
+    calc(var(--u) * -0.66 * var(--s)) calc(var(--u) * 0.2 * var(--s)) 2px rgba(0, 0, 0, 0.35);
+}
+
+#slotL,
+#slotR {
+  position: absolute;
+}
+
+/* Outside of the front cover, as it lies shut on the right half. */
+.cover {
+  position: absolute;
+  pointer-events: auto;
+  background:
+    var(--grain),
+    linear-gradient(to bottom right, var(--cv-hi), var(--cv-base) 45%, var(--cv-lo));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 calc(var(--u) * 0.6) calc(var(--u) * 1.8) rgba(0, 0, 0, 0.45);
+}
+
+.cover::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--groove, 12px);
+  width: 2px;
+  background: rgba(0, 0, 0, 0.38);
+  box-shadow: 2px 0 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Ribbon end and elastic band of the shut book. */
+.ts-band {
+  position: absolute;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent 35%, rgba(255, 255, 255, 0.1) 55%, rgba(0, 0, 0, 0.6)),
+    var(--cv-band);
+}
+
+.ts-ribbon,
+#ribbonTail {
+  position: absolute;
+  background: linear-gradient(90deg, #8f1d17, #c4372b 50%, #8f1d17);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+}
+
+.ts-ribbon {
+  z-index: -1;
+}
+
+#ribbonTail {
+  opacity: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+
+/* ── Pages ── */
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: Mansalva, cursive;
+  color: #1d2440;
+  font-size: calc(var(--u) * 2.1);
+  line-height: 1.25;
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 2.6) calc(var(--u) * 2.2);
+  background-color: var(--cream);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overflow-wrap: anywhere;
+}
+
+.page.left {
+  padding-right: calc(var(--u) * 3.2);
+  border-radius: calc(var(--u) * 2.4) 0 0 calc(var(--u) * 2.4);
+  background-image:
+    linear-gradient(to left, rgba(70, 48, 22, 0.24), rgba(70, 48, 22, 0.07) calc(var(--u) * 1.4), transparent calc(var(--u) * 4.5)),
+    radial-gradient(130% 110% at 60% 45%, transparent 60%, rgba(120, 92, 50, 0.1));
+}
+
+.page.right {
+  padding-left: calc(var(--u) * 4.2);
+  border-radius: 0 calc(var(--u) * 2.4) calc(var(--u) * 2.4) 0;
+  background-image:
+    linear-gradient(to right, rgba(70, 48, 22, 0.24), rgba(70, 48, 22, 0.07) calc(var(--u) * 1.4), transparent calc(var(--u) * 4.5)),
+    radial-gradient(130% 110% at 40% 45%, transparent 60%, rgba(120, 92, 50, 0.1));
+}
+
+/* Optional paper styles. The default is plain. */
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+#desk[data-paper="dots"] .page::before {
+  background-image: radial-gradient(circle, rgba(29, 36, 64, 0.22) calc(var(--u) * 0.12), transparent calc(var(--u) * 0.14));
+  background-size: calc(var(--u) * 2.6) calc(var(--u) * 2.6);
+}
+
+#desk[data-paper="lines"] .page::before {
+  background-image: linear-gradient(transparent calc(var(--u) * 2.5), rgba(29, 36, 64, 0.16) calc(var(--u) * 2.5), transparent calc(var(--u) * 2.62));
+  background-size: 100% calc(var(--u) * 2.625);
+}
+
+#desk[data-paper="grid"] .page::before {
+  background-image:
+    linear-gradient(rgba(29, 36, 64, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 36, 64, 0.1) 1px, transparent 1px);
+  background-size: calc(var(--u) * 2.6) calc(var(--u) * 2.6);
+}
+
+.month {
+  margin: 0 0 calc(var(--u) * 0.6);
+  color: #9c2f28;
+  font-size: calc(var(--u) * 4.6);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.cells {
+  font-size: calc(1em * var(--k, 1));
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.8);
+}
+
+.cell {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cell.full {
+  justify-content: flex-start;
+}
+
+.entry {
+  min-height: 0;
+}
+
+/* A print: white border, soft shadow, slight tilt, held by washi tape. */
+.entry-print {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-height: 100%;
+  padding-top: calc(var(--u) * 1.1);
+}
+
+.print {
+  position: relative;
+  margin: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  padding: calc(var(--u) * 0.42);
+  background: #fff;
+  box-shadow:
+    0 calc(var(--u) * 0.35) calc(var(--u) * 0.9) rgba(40, 28, 14, 0.26),
+    0 1px 2px rgba(40, 28, 14, 0.25);
+  transform: rotate(var(--tilt, 0deg));
+}
+
+.print img {
+  display: block;
+  max-width: calc(var(--u) * 27);
+  max-height: calc(var(--u) * 14.5);
+  width: auto;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.tape {
+  position: absolute;
+  top: calc(var(--u) * -1.05);
+  left: 50%;
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 2.1);
+  transform: translateX(-50%) rotate(-2.5deg);
+  opacity: 0.86;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+  clip-path: polygon(2% 0, 98% 6%, 100% 50%, 97% 100%, 3% 94%, 0 50%);
+}
+
+.cap {
+  margin-top: calc(var(--u) * 0.9);
+  max-width: calc(var(--u) * 27);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.date {
+  color: #9c2f28;
+  margin-right: calc(var(--u) * 0.6);
+}
+
+/* Words written straight onto the page. */
+.entry-text .date {
+  display: block;
+  margin-bottom: calc(var(--u) * 0.2);
+}
+
+.words {
+  margin: 0 0 calc(var(--u) * 0.5);
+  font-size: 1.5714em; /* 3.3u on a 2.1u page */
+  line-height: 1.12;
+}
+
+.body {
+  margin: 0 0 calc(var(--u) * 0.55);
+}
+
+.list {
+  margin: 0 0 calc(var(--u) * 0.55);
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  position: relative;
+  padding-left: calc(var(--u) * 1.6);
+}
+
+.list li::before {
+  content: "–";
+  position: absolute;
+  left: 0;
+  color: #9c2f28;
+}
+
+.list .sub {
+  color: rgba(29, 36, 64, 0.55);
+}
+
+.links {
+  margin: calc(var(--u) * 0.3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.4) calc(var(--u) * 1.6);
+}
+
+.links a {
+  color: #1d2440;
+  text-decoration: underline;
+  text-decoration-color: rgba(156, 47, 40, 0.55);
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.links a:hover {
+  color: #9c2f28;
+}
+
+.links .missing {
+  color: rgba(29, 36, 64, 0.4);
+  text-decoration: line-through dashed rgba(29, 36, 64, 0.3);
+}
+
+.code {
+  margin: calc(var(--u) * 0.4) 0 0;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1);
+  font: 0.6em / 1.4 "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color: #2a3150;
+  background: rgba(29, 36, 64, 0.05);
+  border-radius: calc(var(--u) * 0.6);
+  white-space: pre-wrap;
+  overflow: hidden;
+}
+
+/* The next free slot: a dashed pencil frame. */
+.entry-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.add {
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 9.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 1);
+  border: calc(var(--u) * 0.2) dashed rgba(70, 72, 84, 0.5);
+  border-radius: calc(var(--u) * 1.1);
+  color: #565b6c;
+  font-size: calc(var(--u) * 2.5);
+  transform: rotate(-0.6deg);
+}
+
+.add .plus {
+  color: #9c2f28;
+  font-size: calc(var(--u) * 4);
+  line-height: 1;
+}
+
+.add-note {
+  margin: calc(var(--u) * 0.7) 0 0;
+  max-width: calc(var(--u) * 24);
+  text-align: center;
+  color: rgba(29, 36, 64, 0.6);
+}
+
+/* The bottom outer corner, lifted a touch. */
+.ear {
+  position: absolute;
+  bottom: 0;
+  width: calc(var(--u) * 3.4);
+  height: calc(var(--u) * 3.4);
+  pointer-events: none;
+}
+
+.page.right .ear {
+  right: 0;
+  background: linear-gradient(135deg, transparent 52%, rgba(90, 64, 30, 0.1) 60%, rgba(255, 255, 255, 0.55) 72%, rgba(90, 64, 30, 0.22) 100%);
+}
+
+.page.left .ear {
+  left: 0;
+  background: linear-gradient(225deg, transparent 52%, rgba(90, 64, 30, 0.1) 60%, rgba(255, 255, 255, 0.55) 72%, rgba(90, 64, 30, 0.22) 100%);
+}
+
+/* The ribbon keeps your place on the latest written spread. */
+.ribbon {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--u) * 3.5);
+  top: calc(var(--u) * -1);
+  bottom: calc(var(--u) * -1);
+  width: calc(var(--u) * 1.2);
+  background: linear-gradient(90deg, #8f1d17, #c4372b 50%, #8f1d17);
+  box-shadow: calc(var(--u) * 0.25) calc(var(--u) * 0.15) calc(var(--u) * 0.45) rgba(60, 20, 10, 0.3);
+  pointer-events: none;
+}
+
+/* ── Turn layer ── */
+#tCur,
+#tFlap {
+  position: absolute;
+}
+
+#tFlap {
+  will-change: transform, clip-path;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+}
+
+#tCast > div,
+#tCurl > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+#tCast > div {
+  background: linear-gradient(to bottom, rgba(38, 26, 12, 0.34), rgba(38, 26, 12, 0));
+}
+
+#tCurl > div {
+  background: linear-gradient(to bottom, rgba(40, 28, 12, 0.18), rgba(255, 255, 255, 0.5) 40%, rgba(40, 28, 12, 0.14));
+}
+
+#turn.multi #tFlap .page {
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.2) rgba(150, 130, 100, 0.25);
+}
+
+#desk.is-peeking,
+#desk.is-peeking .page {
+  cursor: pointer;
+}
+
+/* ── Chrome round the book ── */
+.nb-tools,
+.nb-hint,
+.nb-help,
+.nb-btn {
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.nb-tools {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: rgba(16, 20, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+#desk:not(.is-shut) .nb-tools {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+}
+
+.nb-swatches,
+.nb-sizes {
+  display: flex;
+  gap: 8px;
+}
+
+.nb-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  background: var(--sw);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  transition: transform 0.16s ease-out, border-color 0.16s;
+}
+
+.nb-swatch:hover {
+  transform: scale(1.12);
+}
+
+.nb-swatch[aria-pressed="true"] {
+  border-color: #e7cf9a;
+}
+
+.nb-size {
+  min-width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: 600 12px/1 Inter, system-ui, sans-serif;
+  color: rgba(236, 229, 210, 0.75);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.nb-size[aria-pressed="true"] {
+  color: #1a140c;
+  background: #e7cf9a;
+  border-color: #e7cf9a;
+}
+
+.nb-btn {
+  height: 32px;
+  white-space: nowrap;
+  padding: 0 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 500 12.5px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #ece5d2;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.nb-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.nb-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  transition: opacity 0.3s;
+}
+
+#desk:not(.is-open) .nb-close {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nb-hint,
+.nb-help {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: rgba(236, 229, 210, 0.55);
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.nb-hint {
+  bottom: 74px;
+}
+
+.nb-help {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+#desk:not(.is-shut) .nb-hint,
+#desk:not(.is-open) .nb-help {
+  opacity: 0;
+}
+
+.nb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+  .nb-tools {
+    gap: 10px;
+    padding: 6px 8px;
+  }
+  .nb-sizes {
+    display: none;
+  }
+  .nb-help {
+    font-size: 11px;
+  }
+  .nb-help::after {
+    content: "";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #desk,
+  #desk.is-leaving {
+    animation: none;
+  }
+}
