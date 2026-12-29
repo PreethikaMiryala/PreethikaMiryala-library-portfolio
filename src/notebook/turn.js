@@ -462,28 +462,24 @@ export function createTurner(nb) {
     if (geo().narrow && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepBy(dx < 0 ? 1 : -1);
   }
 
+  /**
+   * A single click or tap on a page turns it: the right page forward, the left page back.
+   * On phones, a tap on the right half of the screen goes forward and the left half back.
+   * Links, prints and buttons keep their own clicks; a drag never counts as a click.
+   */
   function onClick(e) {
     if (!nb.isOpen() || T.suppressClick || e.detail > 1) return;
     if (e.target.closest(EXCLUDE)) return;
-    if (!e.target.closest('.page')) return;
-    const g = geo();
-    if (g.narrow) return; // phones: edge taps are handled on the whole desk (see edgeTap)
-    const [x, y] = toFlat(e.clientX, e.clientY);
-    const dir = cornerAt(x, y) || (T.active?.mode === 'peek' ? T.active.dir : 0);
-    if (!dir) return;
-    T.lastClickTurn = performance.now();
-    stepBy(dir);
-  }
-
-  function onDbl(e) {
-    if (!nb.isOpen()) return;
-    if (e.target.closest(EXCLUDE)) return;
     const pageEl = e.target.closest('.page');
     if (!pageEl) return;
-    window.getSelection()?.removeAllRanges();
-    if (performance.now() - T.lastClickTurn < 500) return;
-    if (geo().narrow) return stepBy(1);
-    stepBy(pageEl.dataset.side === 'R' ? 1 : -1);
+    const g = geo();
+    // Handled here, so the desk's edge-tap handler must not turn a second time.
+    e.stopPropagation();
+    T.lastClickTurn = performance.now();
+    if (g.narrow) return stepBy(e.clientX > g.vw / 2 ? 1 : -1);
+    const [x, y] = toFlat(e.clientX, e.clientY);
+    const dir = cornerAt(x, y) || (T.active?.mode === 'peek' ? T.active.dir : 0) || (pageEl.dataset.side === 'R' ? 1 : -1);
+    stepBy(dir);
   }
 
   function onWheel(e) {
@@ -506,7 +502,6 @@ export function createTurner(nb) {
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
   els.flat.addEventListener('click', onClick);
-  els.flat.addEventListener('dblclick', onDbl);
   els.desk.addEventListener('wheel', onWheel, { passive: false });
 
   /** Phones: a tap near either screen edge moves one page. Returns true if it did. */

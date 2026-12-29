@@ -15,6 +15,9 @@ import { installScroll, stepScroll } from './fx/scroll';
 const HOME_Y = 2.68;
 const LOOK_Y = 2.66;
 
+/** How far up and back the camera starts behind the intro: [dy, dz]. */
+const INTRO_PULLBACK = [0.35, 1.8] as const;
+
 const CLOCK_POS: [number, number, number] = [1.55, 2.82, 1.05];
 const CLOCK_LOOK: [number, number, number] = [1.55, 2.82, 0.02];
 
@@ -50,6 +53,11 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     if (useLibrary.getState().active === null) {
       cur.current.pos.set(aspect > 1.3 ? 0.6 : 0.2, HOME_Y, homeZ.current);
       cur.current.look.set(aspect > 1.3 ? 0.4 : 0, LOOK_Y, 0);
+      // Behind the intro the camera waits a step back; it glides in as the room is revealed.
+      if (!useLibrary.getState().introDone && !reduced) {
+        cur.current.pos.z += INTRO_PULLBACK[1];
+        cur.current.pos.y += INTRO_PULLBACK[0];
+      }
     }
   }, [size.width, size.height, camera]);
 
@@ -80,6 +88,16 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     // size is read at call time; it is stable for the life of the rig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
+
+  // Page load: when the intro lifts, ease from the pulled-back pose to the shelf view.
+  useEffect(
+    () =>
+      useLibrary.subscribe((s, p) => {
+        if (!s.introDone || p.introDone || s.active !== null) return;
+        gsap.to(cur.current.pos, { y: HOME_Y, z: homeZ.current, duration: reduced ? 0.01 : 2.8, ease: 'power3.out', overwrite: true });
+      }),
+    [reduced],
+  );
 
   // Scroll animation: the wheel glides the camera from the whole shelf to a close, low view toward the desk.
   useEffect(() => installScroll(), []);
@@ -160,6 +178,33 @@ function Lights() {
 /** In development only: expose the scene and composer for automated checks. */
 function devComposer(c: unknown) {
   if (import.meta.env.DEV) (window as unknown as { __fx?: unknown }).__fx = c;
+}
+
+/**
+ * Tells the intro when the room is ready: shaders are compiled (in parallel where the
+ * driver allows) and a few frames have been drawn, so the reveal never shows a stall.
+ */
+function ReadySignal() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let alive = true;
+    let raf = 0;
+    const settle = () => {
+      let n = 0;
+      const frame = () => {
+        if (!alive) return;
+        if (++n < 4) raf = requestAnimationFrame(frame);
+        else useLibrary.getState().setSceneReady();
+      };
+      raf = requestAnimationFrame(frame);
+    };
+    gl.compileAsync(scene, camera).then(settle, settle);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+    };
+  }, [gl, scene, camera]);
+  return null;
 }
 
 function DevHandle() {
@@ -265,6 +310,7 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       <CameraRig reduced={reduced} />
       <Environment />
       <DevHandle />
+      <ReadySignal />
       {!lite && <PostFX />}
     </Canvas>
   );

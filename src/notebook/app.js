@@ -113,7 +113,7 @@ export function mountNotebook(host, opts) {
   const backBtn = el('button', { cls: 'nb-btn', text: 'back to the shelf', attrs: { type: 'button' } });
   tools.append(swatches, sizes, backBtn);
   const hint = el('p', { cls: 'nb-hint', text: 'click the notebook to open it' });
-  const help = el('p', { cls: 'nb-help', text: 'drag a corner · double-click a page · ← → · esc to close' });
+  const help = el('p', { cls: 'nb-help', text: 'click a page or drag a corner · ← → · esc to close' });
   const closeBtn = el('button', { cls: 'nb-btn nb-close', text: 'close', attrs: { type: 'button', 'aria-label': 'Close the notebook' } });
   const live = el('p', { cls: 'nb-sr', attrs: { 'aria-live': 'polite' } });
   els.desk.append(tools, hint, help, closeBtn, live);
@@ -213,8 +213,8 @@ export function mountNotebook(host, opts) {
   const layout = () => {
     book.layout();
     help.textContent = book.geo.narrow
-      ? 'swipe or tap an edge · double-tap a page · esc to close'
-      : 'drag a corner · double-click a page · ← → · esc to close';
+      ? 'tap or swipe a page · esc to close'
+      : 'click a page or drag a corner · ← → · esc to close';
     pages.place(book.geo);
     placeStampFlat();
     book.draw();

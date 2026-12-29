@@ -20,6 +20,8 @@ interface LibraryState {
   immersive: boolean;
   reducedMotion: boolean;
   introDone: boolean;
+  /** True once the 3D room has compiled and drawn its first frames; the intro waits for it. */
+  sceneReady: boolean;
   /** Object the camera is focusing on in the library view (e.g. the clock). */
   focus: 'clock' | null;
   /** Spread each notebook was last left on, so reopening resumes the reading position. */
@@ -37,6 +39,7 @@ interface LibraryState {
   setImmersive: (v: boolean) => void;
   setReducedMotion: (v: boolean) => void;
   setIntroDone: () => void;
+  setSceneReady: () => void;
 }
 
 export const useLibrary = create<LibraryState>((set) => ({
@@ -51,6 +54,7 @@ export const useLibrary = create<LibraryState>((set) => ({
   immersive: true,
   reducedMotion: false,
   introDone: false,
+  sceneReady: false,
   focus: null,
   bookmarks: {},
   open: (id, key) => set({ active: id, activeKey: key ?? id, mode: 'focus', hovered: null }),
@@ -66,4 +70,5 @@ export const useLibrary = create<LibraryState>((set) => ({
   setImmersive: (immersive) => set({ immersive }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
   setIntroDone: () => set({ introDone: true }),
+  setSceneReady: () => set({ sceneReady: true }),
 }));

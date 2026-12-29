@@ -419,15 +419,16 @@ export function Lamp() {
   const glassMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
-        color: '#f1d6a2',
+        // Darker albedo: the bulb sits a hand's width from the glass, so a pale surface would clip to white.
+        color: '#7a6446',
         map: ribs,
         normalMap: ribNormal,
         emissive: LAMP_INNER,
         emissiveMap: ribs,
         emissiveIntensity: 1.4,
-        roughness: 0.3,
-        clearcoat: 1,
-        clearcoatRoughness: 0.1,
+        roughness: 0.55,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.35,
         side: THREE.DoubleSide,
       }),
     [ribs, ribNormal],
@@ -453,11 +454,12 @@ export function Lamp() {
     const dim = 1 - dayT * 0.75;
     lit.current += ((st.lampOn ? 1 : 0) - lit.current) * (1 - Math.exp(-14 * Math.min(dt, 0.05)));
     const L = lit.current * dim;
-    if (spot.current) spot.current.intensity = 120 * L;
-    if (point.current) point.current.intensity = 6 * L;
-    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.18 * L;
-    glassMat.emissiveIntensity = 0.06 + 1.05 * lit.current;
-    bulbMat.emissiveIntensity = 0.3 + 8.7 * lit.current;
+    // Softer than before: a reading-room glow rather than a bright pool.
+    if (spot.current) spot.current.intensity = 75 * L;
+    if (point.current) point.current.intensity = 2.2 * L;
+    if (haloRef.current) (haloRef.current.material as THREE.SpriteMaterial).opacity = 0.1 * L;
+    glassMat.emissiveIntensity = 0.05 + 0.72 * lit.current;
+    bulbMat.emissiveIntensity = 0.3 + 3.4 * lit.current;
   });
 
   /** Pull the cord: the lamp switches and the cord swings back into place. */
@@ -479,6 +481,15 @@ export function Lamp() {
         <cylinderGeometry args={[0.011, 0.011, stemTop - stemBottom, 10]} />
       </mesh>
       <group position={[0, LAMP_Y, 1.2]}>
+        {/* The whole lamp is a switch: click the glass (inside or out), the bulb or the fitter. */}
+        <group
+          onPointerDown={pull}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => (document.body.style.cursor = '')}
+        >
         {/* Brass fitter: a stepped cap over the neck of the glass */}
         <mesh position={[0, 0.3, 0]} material={brass} castShadow>
           <cylinderGeometry args={[0.035, 0.05, 0.06, 24]} />
@@ -494,6 +505,7 @@ export function Lamp() {
         <mesh position={[0, -0.02, 0]} material={bulbMat}>
           <sphereGeometry args={[0.07, 24, 18]} />
         </mesh>
+        </group>
         <sprite ref={haloRef} scale={[2.2, 2.2, 1]} position={[0, -0.05, 0]}>
           <spriteMaterial map={halo} color="#ffb866" transparent opacity={0.18} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
@@ -503,13 +515,13 @@ export function Lamp() {
           <VolumetricCone lit={() => lit.current * (useLibrary.getState().night ? 1 : 0.35)} />
         </group>
 
-        {/* Pull-cord and tassel, hanging from the rim. Click the tassel to switch the lamp. */}
-        <group ref={cord} position={[0.3, -0.17, 0.2]}>
-          <mesh position={[0, -0.1, 0]} material={cordMat}>
-            <cylinderGeometry args={[0.004, 0.004, 0.2, 6]} />
+        {/* Pull-cord and tassel, hanging straight down from the centre, under the bulb. Click the tassel to switch the lamp. */}
+        <group ref={cord} position={[0, -0.09, 0]}>
+          <mesh position={[0, -0.16, 0]} material={cordMat}>
+            <cylinderGeometry args={[0.004, 0.004, 0.32, 6]} />
           </mesh>
           <group
-            position={[0, -0.23, 0]}
+            position={[0, -0.34, 0]}
             onPointerDown={pull}
             onPointerOver={() => (document.body.style.cursor = 'pointer')}
             onPointerOut={() => (document.body.style.cursor = '')}

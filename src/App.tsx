@@ -122,14 +122,14 @@ export default function App() {
       {/* Tall, warm vignette behind the DOM layer so text stays readable */}
       <div className="backdrop" aria-hidden />
 
-      <AnimatePresence>{!introDone && fontsReady && webgl !== null && <Intro key="intro" reduced={reduced} onDone={setIntroDone} />}</AnimatePresence>
+      <AnimatePresence>{!introDone && fontsReady && webgl !== null && <Intro key="intro" reduced={reduced} onDone={setIntroDone} waitForScene={showScene} />}</AnimatePresence>
 
       {!fallback && <Masthead visible={introDone && libraryVisible} />}
 
       {!fallback && <Hud visible={introDone && libraryVisible} onOpenIndex={() => toggleIndex(true)} />}
 
       {showScene && (
-        <div className={`wall-title ${libraryVisible ? '' : 'wall-title--hidden'}`} aria-hidden="true">
+        <div className={`wall-title ${libraryVisible && introDone ? '' : 'wall-title--hidden'}`} aria-hidden="true">
           <span>Preethika Miryala</span>
           <strong>Library</strong>
         </div>

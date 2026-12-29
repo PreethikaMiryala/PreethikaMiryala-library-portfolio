@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sun, Moon, Volume2, VolumeX, List, X } from 'lucide-react';
 import { books, profile, contact, type BookId } from '../content';
@@ -11,60 +12,58 @@ const SHELF_TITLES: Array<[string, string]> = SHELF_SPINES.map((b) => [b.key, b.
 /* ───────────────────────────── Intro ───────────────────────────── */
 
 /** Short cinematic opening. Any key or click skips it. */
-export function Intro({ reduced, onDone }: { reduced: boolean; onDone: () => void }) {
-  const [phase, setPhase] = useState<'draw' | 'name' | 'out'>('draw');
+export function Intro({ reduced, onDone, waitForScene = true }: { reduced: boolean; onDone: () => void; waitForScene?: boolean }) {
+  const sceneReady = useLibrary((s) => s.sceneReady) || !waitForScene;
+  const [minTime, setMinTime] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
+  // The reveal plays in CSS (opacity, transform), so it stays smooth while the 3D room
+  // compiles on the main thread. The intro then waits for the room's first frames.
   useEffect(() => {
-    const timers = [
-      setTimeout(() => setPhase('name'), reduced ? 0 : 450),
-      setTimeout(() => setPhase('out'), reduced ? 300 : 2600),
-      setTimeout(onDone, reduced ? 600 : 3300),
-    ];
-    const skip = () => onDone();
+    const t = setTimeout(() => setMinTime(true), reduced ? 250 : 2500);
+    const cap = setTimeout(() => setLeaving(true), 8000); // never wait forever
+    const skip = () => setLeaving(true);
     window.addEventListener('keydown', skip);
     window.addEventListener('pointerdown', skip);
     return () => {
-      timers.forEach(clearTimeout);
+      clearTimeout(t);
+      clearTimeout(cap);
       window.removeEventListener('keydown', skip);
       window.removeEventListener('pointerdown', skip);
     };
-  }, [reduced, onDone]);
+  }, [reduced]);
+
+  useEffect(() => {
+    if (minTime && sceneReady) setLeaving(true);
+  }, [minTime, sceneReady]);
+
+  // Two-stage exit: the name lifts away first, then the backdrop dissolves into the room.
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(onDone, reduced ? 0 : 420);
+    return () => clearTimeout(t);
+  }, [leaving, reduced, onDone]);
 
   const letters = profile.nameUpper.split('');
   return (
-    <motion.div className="intro" exit={{ opacity: 0 }} transition={{ duration: 0.9, ease: 'easeInOut' }} aria-label="Introduction">
-      <motion.span
-        className="intro__rule"
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: phase === 'draw' ? 0.2 : 1 }}
-        transition={{ duration: reduced ? 0 : 1.1, ease: [0.6, 0, 0.2, 1] }}
-      />
-      <h1 className="intro__name" aria-label={profile.name}>
-        {letters.map((l, i) => (
-          <motion.span
-            key={`${l}-${i}`}
-            initial={{ opacity: 0, y: 6, filter: 'blur(6px)' }}
-            animate={{ opacity: phase === 'draw' ? 0 : 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: reduced ? 0 : 0.8, delay: reduced ? 0 : 0.02 * i, ease: 'easeOut' }}
-          >
-            {l === ' ' ? ' ' : l}
-          </motion.span>
-        ))}
-      </h1>
-      <motion.p
-        className="intro__tagline"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: phase === 'draw' ? 0 : 1 }}
-        transition={{ duration: reduced ? 0 : 1, delay: reduced ? 0 : 0.9 }}
-      >
-        {profile.tagline}
-      </motion.p>
-      <motion.span
-        className="intro__rule intro__rule--thin"
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: phase === 'draw' ? 0 : 1 }}
-        transition={{ duration: reduced ? 0 : 1.2, delay: reduced ? 0 : 1.2, ease: 'easeOut' }}
-      />
+    <motion.div
+      className={`intro${leaving ? ' is-leaving' : ''}`}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduced ? 0.2 : 1.1, ease: [0.4, 0, 0.2, 1] }}
+      aria-label="Introduction"
+    >
+      <div className="intro__content">
+        <span className="intro__rule" />
+        <h1 className="intro__name" aria-label={profile.name}>
+          {letters.map((l, i) => (
+            <span key={`${l}-${i}`} style={{ '--i': i } as React.CSSProperties} aria-hidden="true">
+              {l === ' ' ? '\u00a0' : l}
+            </span>
+          ))}
+        </h1>
+        <p className="intro__tagline">{profile.tagline}</p>
+        <span className="intro__rule intro__rule--thin" />
+      </div>
       <p className="intro__skip">Press any key to skip</p>
     </motion.div>
   );
