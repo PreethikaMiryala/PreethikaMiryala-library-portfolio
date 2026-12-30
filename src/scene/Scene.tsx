@@ -61,29 +61,41 @@ function CameraRig({ reduced }: { reduced: boolean }) {
     }
   }, [size.width, size.height, camera]);
 
+  /**
+   * How much of the scroll offset (and pointer parallax) applies: 1 on the shelf view, 0 in the
+   * clock close-up. It is tweened together with the camera, with the same duration and easing,
+   * so the camera travels in a straight line between the scrolled view and the close-up. (Easing
+   * it separately let the camera pass through the bookcase, which showed as black frames.)
+   */
+  const blend = useRef({ w: 1 });
+
   // Move the camera for the current state: the reading pose while a book is open,
   // the clock close-up when the clock is hovered, otherwise the shelf view.
   useEffect(() => {
-    const aim = (pos: number[], look: number[], dur: number) => {
-      gsap.to(cur.current.pos, { x: pos[0], y: pos[1], z: pos[2], duration: dur, ease: 'power3.inOut', overwrite: true });
-      gsap.to(cur.current.look, { x: look[0], y: look[1], z: look[2], duration: dur, ease: 'power3.inOut', overwrite: true });
+    const aim = (pos: number[], look: number[], dur: number, w: number) => {
+      const ease = 'power3.inOut';
+      gsap.to(cur.current.pos, { x: pos[0], y: pos[1], z: pos[2], duration: dur, ease, overwrite: true });
+      gsap.to(cur.current.look, { x: look[0], y: look[1], z: look[2], duration: dur, ease, overwrite: true });
+      gsap.to(blend.current, { w, duration: dur, ease, overwrite: true });
     };
-    const apply = (st: ReturnType<typeof useLibrary.getState>) => {
+    const apply = (st: ReturnType<typeof useLibrary.getState>, prev?: ReturnType<typeof useLibrary.getState>) => {
       const dur = reduced ? 0.01 : 1.4;
       // While a notebook is open the camera rests on the shelf view behind the desk.
       if (st.focus === 'clock') {
-        aim(CLOCK_POS, CLOCK_LOOK, reduced ? 0.01 : 0.7);
+        aim(CLOCK_POS, CLOCK_LOOK, reduced ? 0.01 : 0.8, 0);
       } else {
         const aspect = size.width / size.height;
         aim(
           [aspect > 1.3 ? 0.6 : 0.2, HOME_Y, homeZ.current],
           [aspect > 1.3 ? 0.4 : 0, LOOK_Y, 0],
-          dur,
+          // Back from the close-up: as quick as going in, so the two feel like a pair.
+          prev?.focus === 'clock' ? (reduced ? 0.01 : 0.8) : dur,
+          1,
         );
       }
     };
     return useLibrary.subscribe((state, prev) => {
-      if (state.active !== prev.active || state.focus !== prev.focus) apply(state);
+      if (state.active !== prev.active || state.focus !== prev.focus) apply(state, prev);
     });
     // size is read at call time; it is stable for the life of the rig
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,23 +113,24 @@ function CameraRig({ reduced }: { reduced: boolean }) {
 
   // Scroll animation: the wheel glides the camera from the whole shelf to a close, low view toward the desk.
   useEffect(() => installScroll(), []);
-  const scrollW = useRef(1);
 
   useFrame((_, dt) => {
     const st = useLibrary.getState();
     const d = Math.min(dt, 1 / 20);
     const sp = stepScroll(d, reduced);
-    // The clock close-up and an open notebook take the camera; scrolling resumes afterwards.
-    scrollW.current += ((st.focus === null ? 1 : 0) - scrollW.current) * (1 - Math.exp(-6 * d));
-    const k = sp * scrollW.current;
+    // The clock close-up takes the camera; scrolling resumes afterwards.
+    const w = blend.current.w;
+    const k = sp * w;
     const aspect = size.width / size.height;
     // A dolly-and-truck along the room: in toward the shelf, across to the desk,
     // with the aim trailing behind so the shelf turns slightly to camera.
     const ox = (aspect > 1.3 ? 2.6 : 1.2) * k;
     const oy = -0.45 * k;
     const oz = -(homeZ.current - 6.4) * k;
-    const px = reduced || st.mode !== 'library' ? 0 : pointer.x;
-    const py = reduced || st.mode !== 'library' ? 0 : pointer.y;
+    // Pointer parallax only on the shelf view: in the close-up it would slide the clock
+    // out from under the pointer.
+    const px = reduced || st.mode !== 'library' ? 0 : pointer.x * w;
+    const py = reduced || st.mode !== 'library' ? 0 : pointer.y * w;
     camera.position.set(cur.current.pos.x + ox + px * 0.25, cur.current.pos.y + oy + py * 0.12, cur.current.pos.z + oz);
     lookAt.set(cur.current.look.x + ox * 0.55, cur.current.look.y + oy * 0.8, cur.current.look.z);
     camera.lookAt(lookAt);

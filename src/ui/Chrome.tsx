@@ -84,7 +84,8 @@ export function Masthead({ visible }: { visible: boolean }) {
           exit={{ opacity: 0 }}
           transition={{ duration: 1.1, ease: 'easeOut' }}
         >
-          <p className="masthead__name">{profile.nameUpper}</p>
+          {/* The name is shown once, in the wall title; this heading is for screen readers only. */}
+          <h1 className="sr-only">{profile.name}</h1>
           <p className="masthead__tagline">{profile.tagline}</p>
           <p className="masthead__instruction">{profile.instruction}</p>
         </motion.header>
@@ -156,7 +157,6 @@ export function Footer({ visible, touch }: { visible: boolean; touch: boolean })
           exit={{ opacity: 0 }}
           transition={{ duration: 0.8, delay: 0.4 }}
         >
-          <span className="footer-hint__brand">Preethika Miryala</span>
           <span className="footer-hint__text">
             {touch ? 'Tap a book to open it · drag to move it' : 'Hover to browse · click to open · drag to move a book · ← → to move along the shelf'}
           </span>

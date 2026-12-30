@@ -215,9 +215,76 @@ export function DigitalClock({ position }: { position: [number, number, number] 
     [tex, caseMat, mirrorMat, buttonMat, panelGeo],
   );
 
+  /*
+   * Hover close-up, with hysteresis so it cannot flicker:
+   *  - entering needs the pointer to rest on the clock for a moment (passing over does nothing);
+   *  - once the camera is in, a pointer-out does not end it (the clock grows and moves under
+   *    the pointer while the camera travels). Instead it ends when the pointer leaves a margin
+   *    around the clock as it now appears on screen;
+   *  - after leaving, a short pause before it can start again, while the camera flies back.
+   */
+  const group = useRef<THREE.Group>(null!);
+  const hover = useRef({ over: false, timer: 0, enteredAt: 0, leftAt: -1e9 });
+  const corners = useMemo(
+    () =>
+      [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3((x * CLOCK_W) / 2, (y * CLOCK_H) / 2, (z * D) / 2)))),
+    [],
+  );
+  const tmp = useMemo(() => new THREE.Vector3(), []);
+
+  const enter = () => {
+    const h = hover.current;
+    h.over = true;
+    document.body.style.cursor = 'zoom-in';
+    const st = useLibrary.getState();
+    if (st.focus === 'clock' || st.mode !== 'library') return;
+    clearTimeout(h.timer);
+    const wait = Math.max(140, 650 - (performance.now() - h.leftAt));
+    h.timer = window.setTimeout(() => {
+      const now = useLibrary.getState();
+      if (!h.over || now.mode !== 'library' || now.focus === 'clock') return;
+      h.enteredAt = performance.now();
+      now.setFocus('clock');
+    }, wait);
+  };
+  const leave = () => {
+    const h = hover.current;
+    h.over = false;
+    clearTimeout(h.timer);
+    document.body.style.cursor = '';
+  };
+  useEffect(() => () => clearTimeout(hover.current.timer), []);
+
   // Redraw only when the shown time or the colon changes (twice a second at most).
   const shown = useRef('');
-  useFrame(() => {
+  useFrame(({ camera, pointer }) => {
+    const st = useLibrary.getState();
+    const h = hover.current;
+    if (st.focus === 'clock' && group.current) {
+      if (st.mode !== 'library') {
+        st.setFocus(null);
+      } else if (performance.now() - h.enteredAt > 900) {
+        // The clock's bounds on screen, in the same -1..1 units as the pointer.
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const c of corners) {
+          tmp.copy(c);
+          group.current.localToWorld(tmp).project(camera);
+          x0 = Math.min(x0, tmp.x);
+          x1 = Math.max(x1, tmp.x);
+          y0 = Math.min(y0, tmp.y);
+          y1 = Math.max(y1, tmp.y);
+        }
+        const mx = (x1 - x0) * 0.35 + 0.04;
+        const my = (y1 - y0) * 0.5 + 0.06;
+        if (pointer.x < x0 - mx || pointer.x > x1 + mx || pointer.y < y0 - my || pointer.y > y1 + my) {
+          h.leftAt = performance.now();
+          h.over = false;
+          document.body.style.cursor = '';
+          st.setFocus(null);
+        }
+      }
+    }
+
     const d = new Date();
     const colon = d.getMilliseconds() < 700;
     const key = hhmmNow() + (colon ? ':' : ' ');
@@ -227,14 +294,8 @@ export function DigitalClock({ position }: { position: [number, number, number] 
     tex.needsUpdate = true;
   });
 
-  /** Hover moves the camera in on the clock (the camera rig reads `focus`). */
-  const setZoom = (on: boolean) => {
-    useLibrary.getState().setFocus(on && useLibrary.getState().mode === 'library' ? 'clock' : null);
-    document.body.style.cursor = on ? 'zoom-in' : '';
-  };
-
   return (
-    <group position={position} onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
+    <group ref={group} position={position} onPointerOver={enter} onPointerOut={leave}>
       <RoundedBox args={[CLOCK_W, CLOCK_H, D]} radius={R} smoothness={4} material={caseMat} castShadow receiveShadow />
       <mesh geometry={panelGeo} material={mirrorMat} position={[0, 0, D / 2 + 0.0008]} />
       {/* Buttons along the top */}
