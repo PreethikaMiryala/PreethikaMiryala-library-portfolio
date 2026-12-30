@@ -82,32 +82,33 @@ function rng(seed: number) {
   };
 }
 
-/** Fill a bay of one row with unlabelled dummy books, left to right, up to `limitX`. */
-function dummyBay(level: number, bay: number, rand: () => number, limitX?: number): PlacedBook[] {
+/**
+ * Fill part of a bay of one row with unlabelled dummy books, left to right, from `fromX` to `toX`.
+ * Fewer, thicker books than a packed shelf, all standing flush on one spine line and of similar
+ * height, with a small gap between each, so every spine reads on its own and no book's top
+ * shows over its neighbours.
+ */
+function dummyBay(level: number, bay: number, rand: () => number, fromX?: number, toX?: number): PlacedBook[] {
   const [minX, maxX] = BAYS[bay];
-  const limit = limitX ?? maxX - 0.02;
+  const start = fromX ?? minX + 0.03;
+  const limit = toX ?? maxX - 0.02;
   const out: PlacedBook[] = [];
   const base = LEVEL_BASE[level];
   const maxH = LEVEL_MAX_H[level];
-  let x = minX + 0.03;
+  let x = start;
   let n = 0;
-  while (x < limit - 0.06) {
-    const t = 0.06 + rand() * 0.1;
+  while (x < limit - 0.08) {
+    const t = 0.1 + rand() * 0.06;
     if (x + t > limit) break;
     // Old bindings stand well below the shelf above, as on a real library shelf.
-    const h = maxH * (0.6 + rand() * 0.18);
-    // A real book's depth, not the shelf's: with the full shelf depth the tops read as long
-    // dark slabs lying over the neighbouring books. Spines stand near the front edge, a few
-    // millimetres in or out, and the shelf shows behind them.
-    // One draw for depth and set-back, as before for the set-back alone, so the seeded
-    // colours and heights of the shelf stay exactly as they were.
-    const r = rand();
-    const d = DUMMY_DEPTH * (0.9 + r * 0.2);
+    const h = maxH * (0.66 + rand() * 0.08);
+    // A real book's depth, not the shelf's, standing at the feature books' spine line.
+    const d = DUMMY_DEPTH * (0.9 + rand() * 0.2);
     out.push({
       key: `dummy-${level}-${bay}-${n++}`,
       x: x + t / 2,
       y: base + h / 2,
-      z: SPINE_FRONT - d / 2 - (1 - r) * 0.015,
+      z: SPINE_FRONT - d / 2,
       t,
       h,
       d,
@@ -115,7 +116,7 @@ function dummyBay(level: number, bay: number, rand: () => number, limitX?: numbe
       accent: '#c9b48a',
       title: '',
     });
-    x += t + 0.006;
+    x += t + 0.012;
   }
   return out;
 }
@@ -150,8 +151,9 @@ function functionalRow(): PlacedBook[] {
 export function buildLayout(): PlacedBook[] {
   const rand = rng(1861);
   return [
-    ...dummyBay(0, 0, rand),
-    ...dummyBay(0, 1, rand, 2.2),
+    // Bottom row: two groups with room at the ends, clear of the plant's vines and the globe.
+    ...dummyBay(0, 0, rand, -2.55, 0.55),
+    ...dummyBay(0, 1, rand, 1.3, 2.2),
     ...functionalRow(),
   ];
 }
