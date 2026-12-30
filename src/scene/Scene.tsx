@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom, Vignette, ToneMapping, Noise } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
@@ -181,15 +181,26 @@ function devComposer(c: unknown) {
 }
 
 /**
- * Tells the intro when the room is ready: shaders are compiled (in parallel where the
- * driver allows) and a few frames have been drawn, so the reveal never shows a stall.
+ * Gets the room ready behind the intro without freezing the page.
+ *
+ * The canvas does not draw (frameloop "never") until this finishes:
+ *   1. wait for the image-based lighting, because adding it later changes every material's shader;
+ *   2. compile all shaders with compileAsync, for the target the frames are really drawn into
+ *      (the half-float effect buffer when post-processing is on), so the GPU driver compiles
+ *      them in parallel (KHR_parallel_shader_compile) while the main thread stays free;
+ *   3. upload the textures, start drawing, and report ready after a few frames.
  */
-function ReadySignal() {
+function ReadySignal({ lite, onCompiled }: { lite: boolean; onCompiled: () => void }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     let alive = true;
     let raf = 0;
-    const settle = () => {
+    let poll = 0;
+    const t0 = performance.now();
+
+    const start = () => {
+      if (!alive) return;
+      onCompiled();
       let n = 0;
       const frame = () => {
         if (!alive) return;
@@ -198,12 +209,50 @@ function ReadySignal() {
       };
       raf = requestAnimationFrame(frame);
     };
-    gl.compileAsync(scene, camera).then(settle, settle);
+
+    const compile = () => {
+      if (!alive) return;
+      const target = lite ? null : new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+      const prev = gl.getRenderTarget();
+      let pending: Promise<unknown> = Promise.resolve();
+      try {
+        gl.setRenderTarget(target);
+        pending = gl.compileAsync(scene, camera);
+      } catch {
+        /* fall through: the first frames compile what is left */
+      } finally {
+        gl.setRenderTarget(prev);
+      }
+      // Upload textures while the driver compiles.
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          for (const v of Object.values(mat)) if ((v as THREE.Texture)?.isTexture) gl.initTexture(v as THREE.Texture);
+        }
+      });
+      const cap = new Promise((r) => setTimeout(r, 6000)); // never hold the room back for long
+      Promise.race([pending, cap])
+        .catch(() => undefined)
+        .finally(() => {
+          target?.dispose();
+          start();
+        });
+    };
+
+    const waitForEnvironment = () => {
+      if (!alive) return;
+      if (scene.environment || performance.now() - t0 > 3000) compile();
+      else poll = window.setTimeout(waitForEnvironment, 30);
+    };
+    waitForEnvironment();
+
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      clearTimeout(poll);
     };
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, lite, onCompiled]);
   return null;
 }
 
@@ -290,9 +339,13 @@ function PostFX() {
 
 export default function LibraryScene({ lite }: { lite: boolean }) {
   const reduced = useLibrary((s) => s.reducedMotion);
+  // Nothing is drawn until the shaders are compiled (see ReadySignal).
+  const [drawing, setDrawing] = useState(false);
+  const startDrawing = useCallback(() => setDrawing(true), []);
 
   return (
     <Canvas
+      frameloop={drawing ? 'always' : 'never'}
       shadows
       dpr={lite ? [1, 1] : [1, 2]}
       camera={{ fov: 40, position: [0.6, HOME_Y, 9], near: 0.1, far: 60 }}
@@ -310,7 +363,7 @@ export default function LibraryScene({ lite }: { lite: boolean }) {
       <CameraRig reduced={reduced} />
       <Environment />
       <DevHandle />
-      <ReadySignal />
+      <ReadySignal lite={lite} onCompiled={startDrawing} />
       {!lite && <PostFX />}
     </Canvas>
   );

@@ -20,8 +20,9 @@ export function Intro({ reduced, onDone, waitForScene = true }: { reduced: boole
   // The reveal plays in CSS (opacity, transform), so it stays smooth while the 3D room
   // compiles on the main thread. The intro then waits for the room's first frames.
   useEffect(() => {
-    const t = setTimeout(() => setMinTime(true), reduced ? 250 : 2500);
-    const cap = setTimeout(() => setLeaving(true), 8000); // never wait forever
+    // Long enough for the name to finish appearing; the room usually is ready by then.
+    const t = setTimeout(() => setMinTime(true), reduced ? 200 : 1700);
+    const cap = setTimeout(() => setLeaving(true), 7000); // never wait forever
     const skip = () => setLeaving(true);
     window.addEventListener('keydown', skip);
     window.addEventListener('pointerdown', skip);
@@ -40,7 +41,7 @@ export function Intro({ reduced, onDone, waitForScene = true }: { reduced: boole
   // Two-stage exit: the name lifts away first, then the backdrop dissolves into the room.
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(onDone, reduced ? 0 : 420);
+    const t = setTimeout(onDone, reduced ? 0 : 320);
     return () => clearTimeout(t);
   }, [leaving, reduced, onDone]);
 
@@ -49,7 +50,7 @@ export function Intro({ reduced, onDone, waitForScene = true }: { reduced: boole
     <motion.div
       className={`intro${leaving ? ' is-leaving' : ''}`}
       exit={{ opacity: 0 }}
-      transition={{ duration: reduced ? 0.2 : 1.1, ease: [0.4, 0, 0.2, 1] }}
+      transition={{ duration: reduced ? 0.2 : 0.8, ease: [0.4, 0, 0.2, 1] }}
       aria-label="Introduction"
     >
       <div className="intro__content">
