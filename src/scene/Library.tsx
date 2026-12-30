@@ -17,6 +17,7 @@ import { useWood } from './materials';
 import { domeGeometry, leafGeometry, leafTextures, phyllotaxis } from './fx/geometry';
 import { ArchWindow, BookStack, Ceiling, CEILING_Y, FeatureNeighbours, Globe, Painting, Pothos, ShelfLights, Wainscot } from './Interior';
 import { VolumetricCone } from './fx/VolumetricCone';
+import { DigitalClock, CLOCK_H } from './DigitalClock';
 
 const PLACED = buildLayout();
 
@@ -195,8 +196,6 @@ export function Shelf() {
 
 /** Non-book objects on the shelves, arranged after the reference shelf. */
 function Objects() {
-  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 1, roughness: 0.32 }), []);
-  const cream = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9dcc0', roughness: 0.9 }), []);
   const terracotta = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b5653d', roughness: 0.85 }), []);
   // Leaf cards: colour + cut-out alpha + vein normals. alphaTest also cuts the shadow to the leaf shape.
   const leaf = useMemo(() => {
@@ -225,7 +224,7 @@ function Objects() {
           ['#7a2a22', 0.07, 0.42],
         ]}
       />
-      <Clock position={CLOCK_AT} scale={0.5} brass={brass} cream={cream} />
+      <DigitalClock position={CLOCK_AT} />
       <Painting position={[2.28, baseL1 + 0.33, -0.18]} />
       <group position={[2.86, baseL1, 0]}>
         <mesh position={[0, 0.12, 0]} material={terracotta} castShadow receiveShadow>
@@ -257,56 +256,7 @@ function Objects() {
 }
 
 /** Where the clock stands: on the book stack in the right bay of the top row. */
-const CLOCK_AT: [number, number, number] = [1.55, LEVEL_BASE[1] + 0.24 + 0.205, 0.02];
-
-function Clock({ position, scale = 1, brass, cream }: { position: [number, number, number]; scale?: number; brass: THREE.Material; cream: THREE.Material }) {
-  const hourHand = useRef<THREE.Mesh>(null!);
-  const minuteHand = useRef<THREE.Mesh>(null!);
-  const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b1f17', roughness: 0.6 }), []);
-  useFrame(() => {
-    const now = new Date();
-    const m = now.getMinutes() + now.getSeconds() / 60;
-    const h = (now.getHours() % 12) + m / 60;
-    if (minuteHand.current) minuteHand.current.rotation.z = -((m / 60) * Math.PI * 2);
-    if (hourHand.current) hourHand.current.rotation.z = -((h / 12) * Math.PI * 2);
-  });
-
-  /** Hover moves the camera in on the clock face (the camera rig reads `focus`). */
-  const setZoom = (on: boolean) => {
-    useLibrary.getState().setFocus(on && useLibrary.getState().mode === 'library' ? 'clock' : null);
-    document.body.style.cursor = on ? 'zoom-in' : '';
-  };
-
-  return (
-    <group position={position} scale={scale}>
-      <group onPointerOver={() => setZoom(true)} onPointerOut={() => setZoom(false)}>
-      {/* Base */}
-      <mesh position={[0, -0.36, 0]} castShadow material={dark}>
-        <boxGeometry args={[0.36, 0.1, 0.24]} />
-      </mesh>
-      {/* Body */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow material={brass}>
-        <cylinderGeometry args={[0.3, 0.3, 0.1, 48]} />
-      </mesh>
-      {/* Face */}
-      <mesh position={[0, 0, 0.052]} rotation={[Math.PI / 2, 0, 0]} material={cream}>
-        <cylinderGeometry args={[0.25, 0.25, 0.01, 48]} />
-      </mesh>
-      {/* Hands */}
-      <group position={[0, 0, 0.06]}>
-        <mesh ref={hourHand} position={[0, 0.07, 0]}>
-          <boxGeometry args={[0.02, 0.14, 0.01]} />
-          <meshStandardMaterial color="#2b1f17" />
-        </mesh>
-        <mesh ref={minuteHand} position={[0, 0.1, 0]}>
-          <boxGeometry args={[0.012, 0.2, 0.01]} />
-          <meshStandardMaterial color="#2b1f17" />
-        </mesh>
-      </group>
-      </group>
-    </group>
-  );
-}
+const CLOCK_AT: [number, number, number] = [1.55, LEVEL_BASE[1] + 0.24 + CLOCK_H / 2, 0.04];
 
 /* ─────────────────────────────── Desk ─────────────────────────────── */
 

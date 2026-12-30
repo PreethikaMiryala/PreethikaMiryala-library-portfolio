@@ -18,8 +18,8 @@ const LOOK_Y = 2.66;
 /** How far up and back the camera starts behind the intro: [dy, dz]. */
 const INTRO_PULLBACK = [0.35, 1.8] as const;
 
-const CLOCK_POS: [number, number, number] = [1.55, 2.82, 1.05];
-const CLOCK_LOOK: [number, number, number] = [1.55, 2.82, 0.02];
+const CLOCK_POS: [number, number, number] = [1.55, 2.71, 0.92];
+const CLOCK_LOOK: [number, number, number] = [1.55, 2.71, 0.04];
 
 const NIGHT_AMBIENT = new THREE.Color('#3a2a20');
 const DAY_AMBIENT = new THREE.Color('#e9dcc2');
