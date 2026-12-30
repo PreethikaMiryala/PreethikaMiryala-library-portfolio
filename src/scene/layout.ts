@@ -26,6 +26,9 @@ export const LEVEL_BASE = [0.07, 2.37] as const;
 export const LEVEL_MAX_H = [1.95, 1.7] as const;
 
 export const BOOK_DEPTH = 0.84;
+/** Depth of the unlabelled books, and where their spines stand (the feature books' spine line). */
+const DUMMY_DEPTH = 0.3;
+const SPINE_FRONT = -0.01 + BOOK_DEPTH / 2;
 export const FEATURE_THICKNESS = 0.15;
 export const FEATURE_HEIGHT = 1.16;
 
@@ -93,14 +96,21 @@ function dummyBay(level: number, bay: number, rand: () => number, limitX?: numbe
     if (x + t > limit) break;
     // Old bindings stand well below the shelf above, as on a real library shelf.
     const h = maxH * (0.6 + rand() * 0.18);
+    // A real book's depth, not the shelf's: with the full shelf depth the tops read as long
+    // dark slabs lying over the neighbouring books. Spines stand near the front edge, a few
+    // millimetres in or out, and the shelf shows behind them.
+    // One draw for depth and set-back, as before for the set-back alone, so the seeded
+    // colours and heights of the shelf stay exactly as they were.
+    const r = rand();
+    const d = DUMMY_DEPTH * (0.9 + r * 0.2);
     out.push({
       key: `dummy-${level}-${bay}-${n++}`,
       x: x + t / 2,
       y: base + h / 2,
-      z: (rand() - 0.5) * 0.02,
+      z: SPINE_FRONT - d / 2 - (1 - r) * 0.015,
       t,
       h,
-      d: BOOK_DEPTH - 0.04,
+      d,
       color: DUMMY_COLORS[Math.floor(rand() * DUMMY_COLORS.length)],
       accent: '#c9b48a',
       title: '',
