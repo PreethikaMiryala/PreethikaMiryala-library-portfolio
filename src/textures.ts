@@ -340,9 +340,15 @@ export function spineTexture(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = ink;
-    const size = Math.round(width * 0.5);
-    ctx.font = `600 ${size}px ${font}`;
     const maxLen = height * 0.6;
+    let size = Math.round(width * 0.5);
+    ctx.font = `600 ${size}px ${font}`;
+    // Long titles (e.g. repository names) get a smaller type before any squeezing.
+    const natural = ctx.measureText(title).width;
+    if (natural > maxLen) {
+      size = Math.max(Math.round(size * 0.7), Math.floor((size * maxLen) / natural));
+      ctx.font = `600 ${size}px ${font}`;
+    }
     ctx.fillText(title, 0, 0, maxLen);
     const titleLen = Math.min(ctx.measureText(title).width, maxLen);
     if (sub) {

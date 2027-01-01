@@ -318,6 +318,11 @@
     radial-gradient(130% 110% at 40% 45%, transparent 60%, rgba(120, 92, 50, 0.1));
 }
 
+/* The page the ribbon lies on keeps its text clear of the ribbon. */
+.page.right:has(> .ribbon) {
+  padding-left: calc(var(--u) * 5.6);
+}
+
 /* Optional paper styles. The default is plain. */
 .page::before {
   content: "";

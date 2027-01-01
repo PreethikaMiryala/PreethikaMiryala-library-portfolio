@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sun, Moon, Volume2, VolumeX, List, X } from 'lucide-react';
-import { books, profile, contact, type BookId } from '../content';
+import { profile, contact } from '../content';
 import { useLibrary } from '../store';
 import { playTick } from '../sound';
 import { SHELF_SPINES } from '../scene/layout';
@@ -169,13 +169,11 @@ export function Footer({ visible, touch }: { visible: boolean; touch: boolean })
 /* ───────────────────────────── Index ───────────────────────────── */
 
 /**
- * Accessible list of the nine books. It is the keyboard and screen-reader route
+ * Accessible list of the books on the shelf. It is the keyboard and screen-reader route
  * through the library, and the main view when WebGL is unavailable.
  */
-/** Books listed in the index: the ones on the shelf. */
-const INDEX_IDS: BookId[] = ['about', 'projects', 'internship'];
-
-export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId) => void; onClose?: () => void; fallback: boolean }) {
+/** Books listed in the index: every spine on the shelf, in shelf order. */
+export function IndexPanel({ onPick, onClose, fallback }: { onPick: (key: string) => void; onClose?: () => void; fallback: boolean }) {
   return (
     <motion.div
       className={fallback ? 'index index--fallback' : 'index'}
@@ -198,9 +196,9 @@ export function IndexPanel({ onPick, onClose, fallback }: { onPick: (id: BookId)
         )}
       </div>
       <ol className="index__list">
-        {books.filter((b) => INDEX_IDS.includes(b.id)).map((b, i) => (
-          <li key={b.id}>
-            <button type="button" className="index__item" onClick={() => onPick(b.id)} style={{ ['--spine' as string]: b.color }}>
+        {SHELF_SPINES.map((b, i) => (
+          <li key={b.key}>
+            <button type="button" className="index__item" onClick={() => onPick(b.key)} style={{ ['--spine' as string]: b.color }}>
               <span className="index__n">{String(i + 1).padStart(2, '0')}</span>
               <span className="index__text">
                 <span className="index__title">{b.title}</span>

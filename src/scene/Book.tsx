@@ -63,7 +63,7 @@ export function Book({ data }: { data: PlacedBook }) {
       data.color,
       data.accent,
       data.title,
-      data.id ? meta?.blurb.split(' ').slice(0, 3).join(' ') ?? '' : '',
+      data.id ? data.blurb ?? meta?.blurb.split(' ').slice(0, 3).join(' ') ?? '' : '',
     );
     const cover = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.5, metalness: 0.05 });
     // BoxGeometry face order: +x, -x, +y, -y, +z, -z
@@ -222,7 +222,7 @@ export function Book({ data }: { data: PlacedBook }) {
           <div className="book-tip">
             {data.num && <span className="book-tip__eyebrow">{data.num}</span>}
             <span className="book-tip__title">{data.title}</span>
-            <span className="book-tip__blurb">{meta.blurb}</span>
+            <span className="book-tip__blurb">{data.blurb ?? meta.blurb}</span>
           </div>
         </Html>
       )}

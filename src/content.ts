@@ -367,66 +367,468 @@ def check_order_status(base_url, token, order_id, expected):
 
 /* ───────────────────────────── PROJECTS ───────────────────────────── */
 
+/**
+ * One book on the shelf per GitHub repository. Every fact below was checked against
+ * the repository's own code; every screenshot was taken from the app running locally.
+ * `github` is null for private repositories, `demo` is null when no live site exists.
+ */
 export interface Project {
+  /** Shelf key suffix and stable id. */
   id: string;
+  /** The GitHub repository name, exactly as on GitHub. */
+  repo: string;
+  /** Title on the spine and the notebook cover (the repository name, written for reading). */
   title: string;
+  /** The product's own name inside the app, when it differs from the repository. */
+  product: string;
+  /** One line shown on the hover card and the book's cover. */
   subtitle: string;
-  summary: string;
+  /** X: the problem it solves. */
+  problem: string;
+  /** Z: how it solves it. */
+  solution: string;
+  /** Google XYZ bullets: accomplished [X], as measured by [Y], by doing [Z]. */
+  xyz: string[];
   features: string[];
   stack: string[];
-  /** Architecture steps, rendered as a flow diagram. `null` shows a placeholder. */
-  architecture: string[] | null;
+  /** Architecture steps, rendered as a list. */
+  architecture: string[];
   github: string | null;
-  /** Deployment link. Keep `null` unless a real, working URL exists. */
+  /** Live, working URL only. */
   demo: string | null;
+  /** Optional short code excerpt from the repository. */
+  snippet?: { label: string; code: string };
   media: Media[];
+  /** Spine colours. */
+  color: string;
   accent: string;
+  /** Notebook cover colour. */
+  cover: 'black' | 'navy' | 'red' | 'green' | 'tan';
 }
+
+const GH = 'https://github.com/PreethikaMiryala/';
 
 export const projects: Project[] = [
   {
     id: 'smartrent-ai',
+    repo: 'smartrent-ai',
     title: 'SmartRent AI',
-    subtitle: 'AI-powered rental management platform',
-    summary:
-      'A rental management platform that brings tenant management, rent tracking, AI room inspection and maintenance into one application, with an AI chatbot for rental questions.',
-    features: [
-      'Tenant management',
-      'Rent and payment tracking',
-      'AI room inspection',
-      'Cleanliness-based reward system',
-      'Property damage detection',
-      'Maintenance requests',
-      'AI rental chatbot',
+    product: 'SmartRent AI',
+    subtitle: 'AI rental and property management',
+    problem:
+      'Small landlords track rent, room condition and repairs across notebooks and chats, and have no fair, consistent way to reward tenants who keep their rooms clean.',
+    solution:
+      'One Streamlit app with separate owner and tenant portals. Tenants upload monthly room photos, an AI vision model scores them, and the score becomes a rent discount the owner approves.',
+    xyz: [
+      'Replaced manual room checks with AI cleanliness scoring, measured by a 0–100 score across up to seven areas for every inspection, by sending room photos to a Groq-hosted vision model and turning its reply into a structured report.',
+      'Turned cleanliness into a fair reward, measured by four discount tiers (10%, 5%, 2%, 0%) that can never be applied twice to one invoice, by building a reward engine with an owner-approval queue and a duplicate check.',
+      'Kept every tenant’s data private, measured by portals where a tenant sees only their own room, invoices and inspections, by hashing passwords with PBKDF2-SHA-256 (100,000 rounds) and scoping every query to the signed-in user.',
+      'Gave owners answers from their own records instead of guesses, measured by a chatbot grounded in a 13-table SQLite database, by building a context engine that reads rooms, rent, inspections, damage and repairs before each reply.',
     ],
-    stack: ['Python', 'Streamlit', 'SQLite', 'Groq API'],
-    architecture: ['Streamlit interface', 'Python application logic', 'SQLite data store', 'Groq API (chatbot)'],
-    github: 'https://github.com/PreethikaMiryala/smartrent-ai',
+    features: [
+      'Owner dashboard with Plotly charts for occupancy, income and cleanliness',
+      'Monthly invoices with partial payments (UPI, bank transfer, cash, cheque) and overdue tracking',
+      'AI damage detection (cracks, damp walls, broken tiles) with low, medium and high severity',
+      'One click turns a damage alert into a maintenance work order',
+      'Tenant maintenance requests and reward history',
+      'CSV exports for accounting',
+      'Groq API key set in the app and kept only in session memory',
+    ],
+    stack: ['Python', 'Streamlit', 'SQLite', 'Groq API (vision + chat)', 'Pillow', 'Pandas', 'Plotly'],
+    architecture: [
+      '12 Streamlit pages for owners and tenants',
+      'Service layer: Groq client, image analysis, chatbot context, rent and rewards',
+      'SQLite database with 13 tables',
+      'Groq vision and chat models',
+    ],
+    github: `${GH}smartrent-ai`,
     demo: null,
-    media: [],
-    accent: '#c9a25e',
+    media: [
+      { src: '/media/projects/smartrent-dashboard.jpg', caption: 'Tenant dashboard: rent, invoice, cleanliness score and the latest AI inspection feedback' },
+      { src: '/media/projects/smartrent-rewards.jpg', caption: 'Rewards page: the four discount tiers and the approved discount history' },
+    ],
+    color: '#e9dfc9',
+    accent: '#8a6a3a',
+    cover: 'tan',
   },
   {
     id: 'shubhakarya',
+    repo: 'shubhakarya',
     title: 'ShubhaKarya',
-    subtitle: 'Ganesh Pooja ticket booking platform',
-    summary:
-      'A booking platform for Ganesh Pooja events, covering registration, secure payment, seat allocation, QR-based kit redemption and administration.',
-    features: [
-      'Event registration and booking',
-      'Secure payment integration',
-      'Automated seat allocation',
-      'QR-based kit redemption',
-      'Admin management',
-      'Email notifications',
-      'AI chatbot',
+    product: 'ShubhaKarya',
+    subtitle: 'Pooja event booking and management',
+    problem:
+      'Ganesh Pooja festivals run bookings, payments, seating, kit handouts and donations on paper and spreadsheets, which leads to double-booked seats, long queues and money that is hard to trace.',
+    solution:
+      'A full-stack platform: families book several poojas in one order, pay through Razorpay, get one QR ticket per person that is scanned at three separate counters, and every rupee is tracked with an audit trail.',
+    xyz: [
+      'Prevented double-booked seats and lost payments, measured by seat, order and payment rows locked during each booking, unpaid orders that expire on their own, and automatic refunds when seats run out mid-payment or a payment is duplicated, by writing a transactional booking service in FastAPI and SQLAlchemy.',
+      'Secured online payments, measured by every Razorpay checkout and webhook verified with an HMAC-SHA256 signature compared in constant time, by building a payment gateway service that rejects unsigned or tampered callbacks.',
+      'Made festival entry and kit handouts fast and fraud-proof, measured by one QR ticket per attendee redeemed once at each of three independent scanners (entry, pooja kit, dress kit), by issuing 256-bit random tokens stored only as SHA-256 hashes.',
+      'Built a platform that can be trusted with money and personal data, measured by 67 API endpoints over 38 database tables, role-based staff access, a full audit log and 49 automated tests, by designing the backend around RBAC, Supabase row-level security and pytest suites for payments, booking and privacy.',
     ],
-    stack: [],
-    architecture: null,
+    features: [
+      'Group booking for several attendees across different poojas in one order',
+      'Automatic seat allocation and digital tickets with a unique QR code each',
+      'Separate scanners for entry, pooja kit and dress kit',
+      'Donations, pledges and receipts',
+      'Budgets, expenses, vendors and outstanding amounts',
+      'Booking confirmations and session reminders by email (Resend)',
+      'PDF tickets and receipts with the QR code embedded',
+      'AI help chat for devotees (Groq)',
+    ],
+    stack: ['Next.js 16', 'React', 'TypeScript', 'Tailwind CSS', 'Python', 'FastAPI', 'SQLAlchemy', 'Alembic', 'PostgreSQL (Supabase)', 'Razorpay', 'Resend', 'Groq'],
+    architecture: [
+      'Next.js app on Vercel: booking, dashboard, scanners, AI chat',
+      'Supabase Auth for email and password sign-in',
+      'FastAPI backend on Railway: Razorpay, Resend email, Groq AI, QR engine',
+      'Supabase PostgreSQL with row-level security',
+    ],
     github: null,
     demo: null,
-    media: [],
-    accent: '#e0b96b',
+    media: [
+      { src: '/media/projects/shubhakarya-home.jpg', caption: 'Home page: book pooja tickets or donate for the Ganesh Pooja Mahotsav' },
+      { src: '/media/projects/shubhakarya-sessions.jpg', caption: 'Pooja sessions with price, time, venue and the kits each one includes' },
+    ],
+    color: '#2f5a44',
+    accent: '#e4cf9b',
+    cover: 'green',
+  },
+  {
+    id: 'scan2order',
+    repo: 'scan2order',
+    title: 'Scan2Order',
+    product: 'Scan2Order',
+    subtitle: 'QR table ordering for restaurants',
+    problem:
+      'In busy restaurants, guests wait for a waiter to take their order, and the kitchen loses track of table orders written on paper slips.',
+    solution:
+      'Every table gets its own QR code. Guests scan it, order from the menu on their phone, and the order appears instantly on the staff dashboard, which updates the guest’s tracking page live.',
+    xyz: [
+      'Removed the wait for a waiter, measured by guests ordering straight from a menu opened by scanning their table’s QR code, by generating a QR code per table in the admin console that links to that restaurant’s menu.',
+      'Made the kitchen queue live, measured by new orders and status changes reaching staff and guests instantly with no page refresh, by broadcasting new-order and order-status-updated events over Socket.IO from the Express API.',
+      'Kept order handling consistent, measured by every order following one six-step flow (new, accepted, preparing, ready, delivered, cancelled), by validating and normalising each status on the server before saving it to Supabase.',
+      'Protected the restaurant console, measured by bcrypt-hashed passwords, JWT sessions, protected admin routes and Google sign-in, by building the auth API in Express behind Helmet security headers.',
+    ],
+    features: [
+      'Restaurant menu per table, with cart and checkout',
+      'Table number filled in from the QR code, plus special instructions',
+      'Live order tracking page for the guest',
+      'Admin orders board: accept, preparing, ready, delivered',
+      'Menu management and QR code management',
+      'Admin dashboard',
+    ],
+    stack: ['React 19', 'Vite', 'Tailwind CSS', 'shadcn/ui', 'Framer Motion', 'GSAP', 'Node.js', 'Express 5', 'Socket.IO', 'Supabase', 'JWT', 'bcrypt'],
+    architecture: [
+      'Guest scans the table QR code',
+      'React menu app (Vite, on Vercel)',
+      'Express API with REST routes for auth, menu and orders',
+      'Supabase PostgreSQL stores menus and orders',
+      'Socket.IO pushes live events to the admin board and tracking page',
+    ],
+    github: `${GH}scan2order`,
+    demo: 'https://scan2order.vercel.app',
+    media: [
+      { src: '/media/projects/scan2order-features.jpg', caption: 'Landing page: table QR menus, live order flow and a calm, premium look' },
+      { src: '/media/projects/scan2order-admin.jpg', caption: 'Private restaurant console: sign in to run orders, menus and table QR codes' },
+    ],
+    color: '#c48a50',
+    accent: '#3d2412',
+    cover: 'red',
+  },
+  {
+    id: 'cars',
+    repo: 'Cars',
+    title: 'Cars',
+    product: 'Rotunda',
+    subtitle: 'Interactive 3D car showroom',
+    problem:
+      'Car pages online show flat photos: you cannot walk around a car, see its paint under real light, or open its doors before visiting a showroom.',
+    solution:
+      'Rotunda, a 3D showroom in the browser: a round hall with a turning platform where visitors spin each car, change its paint, switch on the lights and open the doors and lids.',
+    xyz: [
+      'Let visitors explore cars as they would in a showroom, measured by 3 cars on a turning platform with 6 paints each and 3–4 moving parts per car (lights, doors, rear wing, front trunk, rear lid), by building the hall, the cars and the camera moves in three.js with React 19 and strict TypeScript.',
+      'Made the paint look real, measured by reflections baked from the hall itself plus a studio HDRI under neutral tone mapping, by generating a PMREM environment map when the page loads.',
+      'Kept a heavy 3D page quick to load, measured by meshopt-compressed models with WebP textures and only three runtime dependencies (React, React DOM, three.js), by compressing every model and writing plain CSS instead of UI libraries.',
+      'Respected the artists’ work, measured by every model credited with its Creative Commons licence on the page and in CREDITS.md, by removing maker badges and renaming the cars for a made-up brand.',
+    ],
+    features: [
+      'Each car first appears as a silhouette, then the hall lights up',
+      'Drag to turn the car; scroll or use arrows to change car',
+      'Paint swatches that update the car’s material live',
+      'Toggles for lights, doors, rear wing and lids',
+      'Spec panel with power, 0–60 time and top speed',
+      'Menu with full model and asset credits',
+    ],
+    stack: ['React 19', 'TypeScript (strict)', 'Vite', 'three.js', 'GLTF + meshopt', 'HDRI lighting', 'Plain CSS'],
+    architecture: [
+      'content.ts: cars, paints, specs and toggles',
+      'hall.ts: the round hall, arches, ring lamp and dotted floor',
+      'cars.ts: loads each model and wires paint and moving parts',
+      'showroom.ts: renderer, camera moves and interface',
+    ],
+    github: `${GH}Cars`,
+    demo: 'https://rotunda-ten.vercel.app',
+    media: [
+      { src: '/media/projects/rotunda-showroom.jpg', caption: 'The Halvard on the turning platform, with paint swatches, toggles and specs' },
+      { src: '/media/projects/rotunda-reveal.jpg', caption: 'The opening reveal: the car appears as a silhouette before the hall lights up' },
+    ],
+    color: '#2b2b2e',
+    accent: '#e3bb6e',
+    cover: 'black',
+  },
+  {
+    id: '4g-website',
+    repo: '4G-Website',
+    title: '4G Website',
+    product: 'G4 Naturals',
+    subtitle: 'Online store for Unani and herbal remedies',
+    problem:
+      'G4 Naturals, a maker of Unani and natural remedies, sold mostly by word of mouth and needed a real online store with customer accounts, orders and an admin portal.',
+    solution:
+      'A full-stack Next.js store on PostgreSQL: customers browse by category, sign in, keep a cart that survives reloads and check out in three steps, while the owner manages products from an admin portal.',
+    xyz: [
+      'Put the brand’s catalogue online, measured by 19 pages covering shop, categories, product details, cart, checkout, account, FAQ and policy pages, by building a Next.js App Router storefront with separate store and admin sections.',
+      'Modelled the whole business in one schema, measured by 11 Prisma models (users, sessions, addresses, products, orders, order items, reviews, settings, FAQ and more) on PostgreSQL, by designing the relational data with Prisma ORM.',
+      'Let customers keep their cart and sign in safely, measured by a cart and wishlist that survive page reloads and email or Google sign-in with bcrypt-hashed passwords, by using Zustand with persistent storage and NextAuth.js.',
+      'Kept checkout short, measured by a 3-step flow (shipping, payment, confirmation) that saves each order through an API route, by writing an orders endpoint that records items, address and payment method.',
+    ],
+    features: [
+      'Shop with search and sorting, and categories such as pain relief, vitality and skin care',
+      'Product detail pages with add to cart',
+      'Accounts with saved addresses',
+      'Three-step checkout',
+      'Admin dashboard and product management',
+      'About, contact, FAQ, shipping, privacy and terms pages',
+    ],
+    stack: ['Next.js 16', 'React 19', 'TypeScript', 'Tailwind CSS v4', 'Zustand', 'Prisma', 'PostgreSQL', 'NextAuth.js', 'Framer Motion'],
+    architecture: [
+      'Next.js App Router: store and admin route groups',
+      'API routes for sign-up, sign-in and orders',
+      'Prisma ORM over PostgreSQL',
+      'Zustand store for the cart and wishlist',
+    ],
+    github: `${GH}4G-Website`,
+    demo: null,
+    media: [
+      { src: '/media/projects/g4naturals-shop.jpg', caption: 'Shop page: “The Art of Natural Healing” collection with search and sorting' },
+      { src: '/media/projects/g4naturals-categories.jpg', caption: 'Shop by category: eight categories of natural remedies' },
+    ],
+    color: '#b4533b',
+    accent: '#f1dcb0',
+    cover: 'red',
+  },
+  {
+    id: '4g-aruvedic',
+    repo: '4G-Aruvedic-',
+    title: '4G Aruvedic',
+    product: 'Aruvedic',
+    subtitle: 'Ayurveda e-commerce store and admin',
+    problem:
+      'A small Ayurvedic wellness brand needed an online store as calm as its products, and a back office to run orders, stock, coupons and reviews without a developer.',
+    solution:
+      'A React storefront and admin panel on an Express REST API, built without any third-party UI library.',
+    xyz: [
+      'Built a complete shopping journey, measured by 17 routes from the home page to a 3-step checkout (address, payment, review) and order confirmation, by writing a React Router app with a shared cart, wishlist and account context.',
+      'Gave the brand a self-serve back office, measured by 6 admin screens (dashboard, orders, products, customers, coupons, reviews) backed by 14 REST endpoints, by building an Express API that includes a 14-day sales dashboard.',
+      'Kept the look distinctive and the app light, measured by zero UI libraries, 35+ hand-drawn SVG icons and botanical SVG product art, by building a small component kit and a theme system with 3 colour palettes and 3 font pairings.',
+    ],
+    features: [
+      'Hero slider, category strip and featured products',
+      'Shop with category filters, price and rating sort, search, grid or list view',
+      'Product page with pack sizes and tabs for use, ingredients and reviews',
+      'Cart with coupon codes, wishlist, sign in and profile',
+      'Admin: revenue chart, best sellers, low-stock alerts',
+      'Admin: create and pause coupons, approve or reject reviews',
+    ],
+    stack: ['React', 'Vite', 'React Router', 'Axios', 'CSS variables', 'Node.js', 'Express'],
+    architecture: [
+      'React single-page app built with Vite',
+      '/api requests proxied to the server',
+      'Express REST API: products, orders, customers, coupons, reviews, dashboard',
+      'In-memory data store',
+    ],
+    github: `${GH}4G-Aruvedic-`,
+    demo: null,
+    media: [
+      { src: '/media/projects/aruvedic-home.jpg', caption: 'Storefront: “Ritual over routine.” with the monsoon collection' },
+      { src: '/media/projects/aruvedic-admin.jpg', caption: 'Admin dashboard: revenue, orders, best sellers and low stock' },
+    ],
+    color: '#d4a03a',
+    accent: '#3b2410',
+    cover: 'tan',
+  },
+  {
+    id: 'little-wins-book',
+    repo: 'little-wins-book',
+    title: 'Little Wins Book',
+    product: 'Little Wins',
+    subtitle: 'A diary for good moments',
+    problem:
+      'Good moments — a kind message, a green build, a finished run — get lost in chats and screenshot folders, and are hard to find on a bad day.',
+    solution:
+      'A private diary that looks and behaves like a real pocket notebook. Drop or paste a screenshot on it and it gets taped onto the next page.',
+    xyz: [
+      'Made saving a win effortless, measured by a single drag-and-drop or paste to tape a screenshot onto the next page, by handling drop and paste events and storing each win in the browser’s IndexedDB.',
+      'Made a web page feel like a real notebook, measured by a book that lifts off the desk through 20 rendered frames and pages that fold along a true crease, by computing the fold line and clipping the page with the Sutherland–Hodgman algorithm and CSS clip-path.',
+      'Kept the diary private and safe, measured by nothing ever uploaded or synced and a one-file backup and restore, by keeping all data on the device and validating every backup before it is restored.',
+      'Let each person make it their own, measured by 5 cover colours and a choice of handwriting, by rendering every cover and mapping the notebook’s name onto it with a matrix3d homography.',
+    ],
+    features: [
+      'Welcome card to name the diary and pick a cover and handwriting',
+      'Drag, drop or paste screenshots to add a win',
+      'Realistic page turns by click, drag or arrow keys',
+      'Click a picture to zoom in',
+      'Backup and restore as a JSON file',
+      'The notebook reader in this library is built from it',
+    ],
+    stack: ['HTML', 'CSS', 'JavaScript (ES modules)', 'IndexedDB', 'Pre-rendered WebP art'],
+    architecture: [
+      'book.js: lift-off animation, cover swing and title',
+      'turn.js: fold geometry, clip paths and shadows',
+      'pages.js: what goes on each page',
+      'storage.js: wins saved in IndexedDB',
+    ],
+    github: null,
+    demo: null,
+    media: [
+      { src: '/media/projects/littlewins-welcome.jpg', caption: 'The shut notebook and the welcome card: name it, pick a cover and a handwriting' },
+      { src: '/media/projects/littlewins-open.jpg', caption: 'The open diary: a taped screenshot and the “add a win” frame' },
+    ],
+    color: '#3b4a6b',
+    accent: '#f1e2c0',
+    cover: 'navy',
+  },
+  {
+    id: 'preethika-portfolio',
+    repo: 'preethika-portfolio',
+    title: 'Preethika Portfolio',
+    product: 'Portfolio 2026',
+    subtitle: 'Illustrated library-room portfolio',
+    problem:
+      'A plain résumé page does not show personality, and recruiters rarely explore past the first screen.',
+    solution:
+      'An illustrated library room: pull the cord to switch on the light, hover a book to preview it, and click it to open that part of my story.',
+    xyz: [
+      'Turned a résumé into a place to explore, measured by one illustrated room where each book opens a section (about, skills, education, certification, contact, internship, projects), by building the room and the book viewer as React components in Next.js.',
+      'Kept the content easy to change, measured by every word living in typed data files that become book pages automatically, by writing a shelf builder that turns the data into pages.',
+      'Shipped with confidence, measured by 30 automated tests over the data, the shelf and the scene logic, by writing tests with Vitest and Testing Library.',
+      'Made it fast and considerate, measured by a static site that any host can serve and motion switched off for visitors who ask for reduced motion, by using Next.js static export and a reduced-motion hook.',
+    ],
+    features: [
+      'Pull-cord lamp that lights the room',
+      'Hover cards and zoom-in book viewer',
+      'Pages generated from typed data files',
+      'Reduced-motion support',
+    ],
+    stack: ['Next.js (static export)', 'React 19', 'TypeScript', 'Tailwind CSS', 'Framer Motion', 'GSAP', 'Lenis', 'Vitest'],
+    architecture: [
+      'data/: about, internship, projects, skills, education',
+      'data/shelf.ts turns the data into book pages',
+      'components/library: room, books, hover card and book viewer',
+      'Static export served from Vercel',
+    ],
+    github: `${GH}preethika-portfolio`,
+    demo: 'https://preethika-portfolio-bice.vercel.app',
+    media: [{ src: '/media/projects/portfolio-room.jpg', caption: 'The room with the light on: the shelf of books, the lamp and the portrait frame' }],
+    color: '#5a2f3c',
+    accent: '#ecd3a6',
+    cover: 'red',
+  },
+  {
+    id: 'orchard-manager',
+    repo: 'orchard-manager',
+    title: 'Orchard Manager',
+    product: 'Orchard Manager',
+    subtitle: 'Spring Boot orchard and fruit-tree records',
+    problem:
+      'Orchard owners need to know which trees grow in which orchard, when each was planted and what variety it is, and paper records make that slow to look up.',
+    solution:
+      'A Spring Boot web app with pages to add, list and edit orchards and their fruit trees, built in clean controller, service and repository layers.',
+    xyz: [
+      'Organised orchard records, measured by full create, read and update flows for two related entities (an orchard has many fruit trees) seeded with 20 records at start-up, by building controller, service and repository layers with Spring Data JPA.',
+      'Made the tree list load in one database call, measured by a single JOIN FETCH query instead of one query per tree (the N+1 problem), by writing a custom JPQL query in the repository.',
+      'Proved the code works, measured by 9 passing JUnit 5 tests across the service and repository layers, by mocking repositories with Mockito and testing the join query with @DataJpaTest.',
+      'Handled bad input gracefully, measured by clear error pages instead of stack traces when data rules are broken, by adding a global @ControllerAdvice exception handler.',
+    ],
+    features: [
+      'Lists of orchards and of fruit trees with their orchard',
+      'Add and edit forms for orchards and trees',
+      'Sample data loaded automatically on start-up',
+      'Friendly error page for integrity violations',
+    ],
+    stack: ['Java 17', 'Spring Boot 3.2', 'Spring Data JPA', 'Hibernate', 'H2', 'JSP', 'JSTL', 'JUnit 5', 'Mockito', 'Maven'],
+    architecture: [
+      'JSP views with JSTL',
+      'Controllers for home, orchards and trees',
+      'Services with the business rules',
+      'Spring Data JPA repositories over H2',
+    ],
+    github: `${GH}orchard-manager`,
+    demo: null,
+    media: [
+      { src: '/media/projects/orchard-trees.jpg', caption: 'All fruit trees, each shown with its orchard through one join query' },
+      { src: '/media/projects/orchard-add.jpg', caption: 'Add a new fruit tree and assign it to an orchard' },
+    ],
+    color: '#7a8a6a',
+    accent: '#2a2a1c',
+    cover: 'green',
+  },
+  {
+    id: 'warehouse',
+    repo: 'WAREHOUSE',
+    title: 'Warehouse',
+    product: 'Global Logistics and Supply Chain Management System',
+    subtitle: 'SQL database for global logistics',
+    problem:
+      'A global logistics company has to know where every shipment is, who carries each leg of its journey, which warehouse holds it and whether customs has cleared it.',
+    solution:
+      'A relational MySQL database that links clients, carriers, warehouses, staff and shipments, and records every route leg, warehouse stay, customs check and cross-dock transfer.',
+    xyz: [
+      'Tracked every shipment from end to end, measured by 9 linked tables for clients, carriers, warehouses, employees, shipments, route legs, storage history, customs and cross-docking, by designing a normalised MySQL schema.',
+      'Kept the data consistent by design, measured by 14 foreign keys, ENUM types for carrier mode and customs status, and a CHECK rule so each employee belongs to a warehouse or a carrier but never both, by writing the rules into the schema itself.',
+      'Modelled journeys with several legs, measured by a Shanghai-to-London shipment stored as two route legs via Hong Kong with a cross-dock transfer between them, by linking the route and cross-docking tables to each shipment.',
+    ],
+    features: [
+      'Clients as senders and receivers of shipments',
+      'Air, land and sea carriers with their staff',
+      'Warehouse capacity and storage history',
+      'Customs clearance status per country',
+      'Cross-docking between incoming and outgoing routes',
+      'Sample data for three clients, carriers and warehouses',
+    ],
+    stack: ['MySQL', 'SQL (DDL and DML)', 'ER modelling'],
+    architecture: [
+      'Core: clients, carriers, warehouses, employees',
+      'Shipments linked to sender, receiver and current warehouse',
+      'Journey: route legs, storage history, cross-docking',
+      'Compliance: customs clearance',
+    ],
+    github: `${GH}WAREHOUSE`,
+    demo: null,
+    snippet: {
+      label: 'From the schema: every employee works for a warehouse or a carrier, never both',
+      code: `CREATE TABLE Employees (
+  EmployeeID  INT PRIMARY KEY,
+  Name        VARCHAR(100) NOT NULL,
+  Role        VARCHAR(50) NOT NULL,
+  WarehouseID INT,
+  CarrierID   INT,
+  FOREIGN KEY (WarehouseID)
+    REFERENCES Warehouses(WarehouseID),
+  FOREIGN KEY (CarrierID)
+    REFERENCES Carriers(CarrierID),
+  CHECK (
+    (WarehouseID IS NOT NULL
+       AND CarrierID IS NULL)
+    OR (WarehouseID IS NULL
+       AND CarrierID IS NOT NULL))
+);`,
+    },
+    media: [{ src: '/media/projects/warehouse-er.jpg', caption: 'The entity-relationship diagram of all nine tables' }],
+    color: '#8c6a52',
+    accent: '#f3e3c2',
+    cover: 'black',
   },
 ];
 

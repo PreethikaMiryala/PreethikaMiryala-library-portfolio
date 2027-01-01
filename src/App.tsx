@@ -22,6 +22,7 @@ function detectWebGL(): boolean {
 
 export default function App() {
   const active = useLibrary((s) => s.active);
+  const activeKey = useLibrary((s) => s.activeKey);
   const mode = useLibrary((s) => s.mode);
   const hovered = useLibrary((s) => s.hovered);
   const muted = useLibrary((s) => s.muted);
@@ -155,7 +156,7 @@ export default function App() {
         {hovered ? `Focused on ${SHELF_SPINES.find((s) => s.key === hovered)?.title ?? hovered}. Press Enter to open.` : ''}
       </p>
 
-      {active && mode === 'reading' && <NotebookReader key={active} id={active} />}
+      {active && mode === 'reading' && <NotebookReader key={activeKey ?? active} id={active} shelfKey={activeKey ?? active} />}
     </div>
   );
 }

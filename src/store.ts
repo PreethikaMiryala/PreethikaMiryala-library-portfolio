@@ -6,7 +6,7 @@ export type Mode = 'library' | 'focus' | 'reading';
 interface LibraryState {
   /** Which book is currently open in the reader (null = library view). */
   active: BookId | null;
-  /** The shelf spine that was picked (Project 1–5 share one book id). */
+  /** The shelf spine that was picked (the project books share one book id). */
   activeKey: string | null;
   mode: Mode;
   hovered: string | null;
@@ -24,15 +24,15 @@ interface LibraryState {
   sceneReady: boolean;
   /** Object the camera is focusing on in the library view (e.g. the clock). */
   focus: 'clock' | null;
-  /** Spread each notebook was last left on, so reopening resumes the reading position. */
-  bookmarks: Partial<Record<BookId, number>>;
+  /** Spread each notebook was last left on, keyed by shelf key, so reopening resumes the reading position. */
+  bookmarks: Partial<Record<string, number>>;
   open: (id: BookId, key?: string) => void;
   close: () => void;
   setMode: (m: Mode) => void;
   setHovered: (key: string | null) => void;
   setDragging: (id: BookId | null) => void;
   setFocus: (f: 'clock' | null) => void;
-  setBookmark: (id: BookId, spread: number) => void;
+  setBookmark: (key: string, spread: number) => void;
   toggleNight: () => void;
   toggleLamp: () => void;
   toggleMuted: () => void;
@@ -63,7 +63,7 @@ export const useLibrary = create<LibraryState>((set) => ({
   setHovered: (hovered) => set({ hovered }),
   setDragging: (dragging) => set({ dragging }),
   setFocus: (focus) => set({ focus }),
-  setBookmark: (id, spread) => set((s) => ({ bookmarks: { ...s.bookmarks, [id]: spread } })),
+  setBookmark: (key, spread) => set((s) => ({ bookmarks: { ...s.bookmarks, [key]: spread } })),
   toggleNight: () => set((s) => ({ night: !s.night })),
   toggleLamp: () => set((s) => ({ lampOn: !s.lampOn })),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),

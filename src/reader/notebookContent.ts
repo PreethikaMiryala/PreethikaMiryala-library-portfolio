@@ -18,8 +18,10 @@ import {
   projects,
   skills,
   type BookId,
+  type Project,
 } from '../content';
 import type { CoverName, NotebookEntry } from '../notebook/app';
+import { projectKey } from '../scene/layout';
 
 const lc = (s: string) => s.toLowerCase();
 
@@ -67,28 +69,64 @@ function internshipEntries(): NotebookEntry[] {
   return out;
 }
 
-function projectEntries(): NotebookEntry[] {
-  const out: NotebookEntry[] = [];
-  for (const p of projects) {
-    const head = lc(p.title);
-    out.push({ kind: 'text', head, tag: lc(p.subtitle), body: p.summary });
-    out.push({ kind: 'text', head, tag: 'what it does', list: p.features });
+/** The links that open a project: its live site and its repository, when they exist. */
+function projectLinks(p: Project) {
+  const links: { label: string; href: string | null }[] = [];
+  if (p.demo) links.push({ label: 'open the live project', href: p.demo });
+  if (p.github) links.push({ label: `github · ${p.repo}`, href: p.github });
+  return links;
+}
+
+/** One project's book: problem and solution, screenshots, XYZ results, features, stack and links. */
+function oneProject(p: Project): NotebookEntry[] {
+  const head = lc(p.title);
+  const links = projectLinks(p);
+  const where = p.demo ? 'live' : p.github ? 'on github' : 'private repository';
+  const out: NotebookEntry[] = [
+    {
+      kind: 'text',
+      span: 2,
+      head,
+      tag: `${lc(p.subtitle)} · ${where}`,
+      text: p.product !== p.title ? `${lc(p.product)}` : lc(p.title),
+      body: [`The problem (X): ${p.problem}`, `How I solved it (Z): ${p.solution}`],
+      links: links.length ? links : undefined,
+    },
+  ];
+  for (const m of p.media) out.push({ kind: 'print', src: m.src, alt: m.caption, tag: 'screenshot', note: m.caption, head });
+  // Two results per page, so every bullet stays readable.
+  for (let i = 0; i < p.xyz.length; i += 2) {
     out.push({
       kind: 'text',
+      span: 2,
       head,
-      tag: 'built with',
-      text: p.stack.length ? p.stack.join(' · ') : undefined,
-      body: p.stack.length ? undefined : 'stack to be added',
-      links: [
-        { label: 'github', href: p.github },
-        { label: 'live demo', href: p.demo },
-      ],
+      tag: i === 0 ? 'what i achieved · google xyz' : 'what i achieved · continued',
+      body: i === 0 ? 'Accomplished [X], as measured by [Y], by doing [Z].' : undefined,
+      list: p.xyz.slice(i, i + 2),
     });
-    if (p.architecture?.length) out.push({ kind: 'text', head, tag: 'how it fits together', list: p.architecture });
-    for (const m of p.media) out.push({ kind: 'print', src: m.src, alt: m.caption, tag: 'screenshot', note: m.caption, head });
-    if (!p.media.length) out.push(todo('screenshots', head));
   }
+  out.push({ kind: 'text', span: 2, head, tag: 'what it does', list: p.features });
+  out.push({ kind: 'text', head, tag: 'built with', text: p.stack.join(' · ') });
+  out.push({ kind: 'text', head, tag: 'how it fits together', list: p.architecture });
+  if (p.snippet) out.push({ kind: 'text', span: 2, head, tag: 'from the code', body: p.snippet.label, code: p.snippet.code });
+  out.push({
+    kind: 'text',
+    head,
+    tag: 'open the project',
+    text: links.length ? undefined : 'private for now',
+    body: links.length
+      ? p.demo
+        ? 'Try it live, or read the code on GitHub.'
+        : 'The code is on GitHub; there is no live site yet.'
+      : 'The code lives in a private repository. Ask me for a walkthrough.',
+    links: links.length ? links : undefined,
+  });
   return out;
+}
+
+/** Every project in one book: used only when no single project book was picked. */
+function projectEntries(): NotebookEntry[] {
+  return projects.flatMap(oneProject);
 }
 
 function skillEntries(): NotebookEntry[] {
@@ -176,7 +214,17 @@ const COVERS: Record<BookId, CoverName> = {
   contact: 'red',
 };
 
-export function notebookFor(id: BookId) {
+/** The notebook for a shelf spine. A project's spine opens a book about that project only. */
+export function notebookFor(id: BookId, shelfKey?: string) {
+  const project = id === 'projects' ? projects.find((p) => shelfKey === projectKey(p.id)) : undefined;
+  if (project) {
+    return {
+      name: lc(project.title),
+      entries: oneProject(project),
+      cover: project.cover as CoverName,
+      add: { kind: 'add', label: 'more soon' } as NotebookEntry,
+    };
+  }
   const meta = books.find((b) => b.id === id)!;
   return {
     name: lc(meta.title),

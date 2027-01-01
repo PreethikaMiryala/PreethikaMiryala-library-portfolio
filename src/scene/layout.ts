@@ -1,4 +1,4 @@
-import type { BookId } from '../content';
+import { books, projects, type BookId } from '../content';
 
 /**
  * Deterministic shelf layout. Units are scene metres.
@@ -33,7 +33,7 @@ export const FEATURE_THICKNESS = 0.15;
 export const FEATURE_HEIGHT = 1.16;
 
 export interface PlacedBook {
-  /** Unique per spine. Project 1–5 share one book id but have their own keys. */
+  /** Unique per spine. The project books share one book id but have their own keys. */
   key: string;
   id?: BookId;
   x: number;
@@ -49,17 +49,32 @@ export interface PlacedBook {
   num?: string;
   /** Smaller line after the title on the spine. */
   sub?: string;
+  /** Line on the hover card and the cover; defaults to the book's blurb. */
+  blurb?: string;
 }
 
-/** Functional spines on the top row, left to right, with their reference colours. */
-export const SHELF_SPINES: ReadonlyArray<{ key: string; id: BookId; title: string; color: string; accent: string }> = [
-  { key: 'about', id: 'about', title: 'About', color: '#2f3f5c', accent: '#e8c98a' },
-  { key: 'projects-1', id: 'projects', title: 'Project 1', color: '#e9dfc9', accent: '#8a6a3a' },
-  { key: 'projects-2', id: 'projects', title: 'Project 2', color: '#2f5a44', accent: '#e4cf9b' },
-  { key: 'projects-3', id: 'projects', title: 'Project 3', color: '#c48a50', accent: '#3d2412' },
-  { key: 'projects-4', id: 'projects', title: 'Project 4', color: '#b4533b', accent: '#f1dcb0' },
-  { key: 'projects-5', id: 'projects', title: 'Project 5', color: '#d4a03a', accent: '#3b2410' },
-  { key: 'internship', id: 'internship', title: 'Internship', color: '#6b2435', accent: '#e8c98a' },
+export interface ShelfSpine {
+  key: string;
+  id: BookId;
+  title: string;
+  color: string;
+  accent: string;
+  blurb: string;
+}
+
+const blurbOf = (id: BookId) => books.find((b) => b.id === id)?.blurb ?? '';
+
+/** Shelf key of a project's own book. */
+export const projectKey = (projectId: string) => `project-${projectId}`;
+
+/**
+ * Functional spines on the top row, left to right: About, one book per project
+ * (named after its GitHub repository), then Internship.
+ */
+export const SHELF_SPINES: ReadonlyArray<ShelfSpine> = [
+  { key: 'about', id: 'about', title: 'About', color: '#2f3f5c', accent: '#e8c98a', blurb: blurbOf('about') },
+  ...projects.map((p) => ({ key: projectKey(p.id), id: 'projects' as const, title: p.title, color: p.color, accent: p.accent, blurb: p.subtitle })),
+  { key: 'internship', id: 'internship', title: 'Internship', color: '#6b2435', accent: '#e8c98a', blurb: blurbOf('internship') },
 ];
 
 /** Keys in shelf order, used for keyboard navigation. */
@@ -121,7 +136,7 @@ function dummyBay(level: number, bay: number, rand: () => number, fromX?: number
   return out;
 }
 
-/** The seven functional spines, centred in the left bay of the top row. */
+/** The functional spines, centred in the left bay of the top row. */
 function functionalRow(): PlacedBook[] {
   const base = LEVEL_BASE[1];
   const [lo, hi] = BAYS[0];
@@ -140,13 +155,15 @@ function functionalRow(): PlacedBook[] {
       color: s.color,
       accent: s.accent,
       title: s.title,
+      // Only the project books carry their own line; the others keep their book's blurb.
+      blurb: s.id === 'projects' ? s.blurb : undefined,
     };
   });
 }
 
 /**
  * Bottom row is all vintage dummies, with the box at the far right.
- * Top row has the seven functional books on the left and the picture on the right.
+ * Top row has the functional books on the left and the picture on the right.
  */
 export function buildLayout(): PlacedBook[] {
   const rand = rng(1861);
