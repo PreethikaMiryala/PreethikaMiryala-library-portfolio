@@ -441,7 +441,7 @@ Accomplished [X], as measured by [Y], by doing [Z].
 
 **BUILT WITH**
 
-**Next.js 16 · React · TypeScript · Tailwind CSS · Python · FastAPI · SQLAlchemy · Alembic · PostgreSQL (Supabase) · Razorpay · Resend · Groq**
+**Next.js 16 · React · TypeScript · Tailwind CSS · Python · FastAPI · SQLAlchemy · PostgreSQL (Supabase) · Razorpay · Resend · Groq**
 
 **HOW IT FITS TOGETHER**
 

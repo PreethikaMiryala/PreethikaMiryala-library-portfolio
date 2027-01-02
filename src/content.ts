@@ -477,7 +477,7 @@ export const projects: Project[] = [
       'PDF tickets and receipts with the QR code embedded',
       'AI help chat for devotees (Groq)',
     ],
-    stack: ['Next.js 16', 'React', 'TypeScript', 'Tailwind CSS', 'Python', 'FastAPI', 'SQLAlchemy', 'Alembic', 'PostgreSQL (Supabase)', 'Razorpay', 'Resend', 'Groq'],
+    stack: ['Next.js 16', 'React', 'TypeScript', 'Tailwind CSS', 'Python', 'FastAPI', 'SQLAlchemy', 'PostgreSQL (Supabase)', 'Razorpay', 'Resend', 'Groq'],
     architecture: [
       'Next.js app on Vercel: booking, dashboard, scanners, AI chat',
       'Supabase Auth for email and password sign-in',
